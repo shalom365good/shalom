@@ -1,0 +1,1791 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>버스 초보 노선 내비</title>
+<meta name="description" content="버스 기사님을 위한 카카오맵 노선·정류장 안내 — 주행 미리보기, GPS 추적, 정류장 메모">
+<meta name="theme-color" content="#0099B8">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="노선내비">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230099B8'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E">
+<style>
+:root {
+  --up: #0099B8;
+  --up-dark: #0B6F86;
+  --down: #059669;
+  --down-dark: #047857;
+  --turn: #D97706;
+  --ink: #111827;
+  --muted: #6B7280;
+  --faint: #9CA3AF;
+  --line: #E5E7EB;
+  --fill: #F3F4F6;
+  --sheetH: 156px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  color: var(--ink);
+  background: #E8EEF3;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+button { font-family: inherit; }
+input, textarea { font-family: inherit; }
+.hidden { display: none !important; }
+
+#app { position: fixed; inset: 0; overflow: hidden; }
+#map { position: absolute; inset: 0; z-index: 0; isolation: isolate; background: #DDE6EE; }
+
+/* ── Top bar ─────────────────────────────── */
+#topBar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 10px;
+  right: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 12;
+  pointer-events: none;
+}
+#topBar > * { pointer-events: auto; }
+.brand-pill {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.96);
+  border-radius: 14px; padding: 7px 12px 7px 9px;
+  box-shadow: 0 2px 10px rgba(15,23,42,.14);
+  max-width: 100%;
+}
+.brand-bus { font-size: 18px; line-height: 1; }
+.brand-txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.brand-txt strong { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
+.brand-txt span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+.legend-pill {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,.93);
+  border-radius: 999px; padding: 5px 11px;
+  font-size: 11px; font-weight: 600; color: #374151;
+  box-shadow: 0 2px 8px rgba(15,23,42,.10);
+}
+.legend-pill span { display: inline-flex; align-items: center; gap: 4px; }
+.lg-line { display: inline-block; width: 16px; height: 0; border-top: 3px solid var(--up); border-radius: 2px; }
+.lg-line.down { border-top: 3px dashed var(--down); }
+.lg-turn { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--turn); border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--turn); }
+
+/* ── Map controls ────────────────────────── */
+#mapCtrl {
+  position: absolute;
+  right: 10px;
+  top: calc(env(safe-area-inset-top) + 10px);
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 12;
+}
+#mapCtrl button {
+  width: 40px; height: 40px; padding: 0;
+  border-radius: 12px; border: 0;
+  background: rgba(255,255,255,.96); color: #111827;
+  font-size: 18px; font-weight: 700; line-height: 1;
+  box-shadow: 0 2px 8px rgba(15,23,42,.16);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+#mapCtrl button:active { transform: scale(.95); }
+
+/* ── Status chip ─────────────────────────── */
+#statusChip {
+  position: absolute;
+  left: 12px; right: 12px;
+  bottom: calc(var(--sheetH) + 68px);
+  z-index: 13;
+  width: fit-content; max-width: calc(100% - 24px);
+  margin: 0 auto;
+  background: rgba(17,24,39,.9);
+  color: #fff;
+  font-size: 12px; font-weight: 600; line-height: 1.4;
+  padding: 7px 13px;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(15,23,42,.25);
+  text-align: center;
+  pointer-events: none;
+}
+#statusChip.warn { background: #B45309; }
+
+/* ── Floating preview / GPS bar ──────────── */
+#floatBar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--sheetH) + 12px);
+  z-index: 14;
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px;
+  background: rgba(255,255,255,.97);
+  border-radius: 18px;
+  box-shadow: 0 4px 18px rgba(15,23,42,.20);
+  white-space: nowrap;
+  max-width: calc(100% - 16px);
+}
+.fb-btn {
+  height: 38px; padding: 0 12px;
+  border-radius: 12px; border: 0;
+  background: var(--fill); color: var(--ink);
+  font-size: 13px; font-weight: 700;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.fb-btn:active { transform: scale(.97); }
+.fb-btn.primary { background: var(--up); color: #fff; }
+.fb-btn.primary.playing { background: #DC2626; }
+.fb-btn.gps.active { background: #2563EB; color: #fff; }
+.speed-seg { display: inline-flex; background: var(--fill); border-radius: 12px; padding: 3px; }
+.speed-seg .spd-btn {
+  border: 0; background: transparent; height: 32px; padding: 0 9px;
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  border-radius: 9px; cursor: pointer;
+}
+.speed-seg .spd-btn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(15,23,42,.16); }
+@media (max-width: 350px) {
+  #floatBar { gap: 4px; padding: 5px; }
+  .fb-btn { padding: 0 9px; font-size: 12px; }
+  .speed-seg .spd-btn { padding: 0 7px; }
+}
+
+/* ── Bottom sheet ────────────────────────── */
+#sheet {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 26px rgba(15,23,42,.18);
+  display: flex; flex-direction: column;
+  max-height: 72vh; max-height: 72dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#sheet.collapsed { max-height: none; }
+.sheet-grip {
+  appearance: none; border: 0; background: transparent;
+  padding: 7px 0 3px; cursor: pointer;
+  display: flex; justify-content: center; flex: 0 0 auto;
+}
+.sheet-grip span { display: block; width: 40px; height: 4px; border-radius: 99px; background: #D1D5DB; }
+.sheet-peek { padding: 0 14px 10px; flex: 0 0 auto; }
+.route-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.route-tab {
+  flex: 1; height: 34px; border-radius: 11px;
+  border: 1.5px solid var(--line); background: #fff; color: #374151;
+  font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.route-tab.active { border-color: var(--up); background: rgba(0,153,184,.09); color: var(--up-dark); }
+.now-row { display: flex; align-items: center; gap: 10px; }
+.now-main { flex: 1; min-width: 0; }
+.now-line { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.badge { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
+.b-up { background: rgba(0,153,184,.12); color: var(--up-dark); }
+.b-turn { background: rgba(217,119,6,.14); color: #B45309; }
+.b-down { background: rgba(5,150,105,.12); color: var(--down-dark); }
+.step { font-size: 11px; color: var(--muted); font-weight: 600; }
+.cur-name {
+  font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.next-line {
+  font-size: 13px; color: var(--muted); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.next-line strong { color: var(--ink); font-weight: 700; }
+.nav-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.nav-btns button {
+  width: 44px; height: 44px; border-radius: 14px; padding: 0;
+  border: 1.5px solid var(--line); background: #fff; color: var(--ink);
+  font-size: 22px; font-weight: 700; line-height: 1;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-btns button:disabled { opacity: .35; }
+.nav-btns #nextBtn { background: var(--up); border-color: var(--up); color: #fff; }
+
+.sheet-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--line);
+}
+#sheet.collapsed .sheet-body { display: none; }
+
+.meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.meta-item { background: var(--fill); border-radius: 10px; padding: 7px 9px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+.meta-item b { display: block; color: var(--ink); font-size: 12px; font-weight: 700; margin-top: 1px; }
+.meta-item.wide { grid-column: 1 / -1; }
+
+.seg-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.chip {
+  flex: 0 0 auto;
+  border: 1.5px solid var(--line); background: #fff; color: #374151;
+  font-size: 12px; font-weight: 700; padding: 7px 11px; border-radius: 99px; cursor: pointer;
+}
+.chip.active { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+.memo-block { margin-top: 10px; }
+.memo-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 5px; gap: 8px; }
+.memo-head em { font-style: normal; font-weight: 500; color: var(--faint); font-size: 11px; margin-left: 4px; }
+#memoSaved { color: var(--down-dark); font-size: 11px; font-weight: 700; }
+#memoInput {
+  width: 100%; min-height: 56px; resize: vertical;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 9px 10px; font-size: 14px; line-height: 1.4; color: var(--ink); background: #fff;
+  outline: none;
+}
+#memoInput:focus { border-color: var(--up); }
+
+.list-head { display: flex; align-items: baseline; justify-content: space-between; margin: 14px 0 6px; }
+.list-head h3 { margin: 0; font-size: 14px; font-weight: 800; }
+#listCount { font-size: 12px; color: var(--muted); }
+#searchInput {
+  width: 100%; height: 42px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 0 12px; font-size: 14px; outline: none;
+  -webkit-appearance: none; appearance: none;
+}
+#searchInput:focus { border-color: var(--up); }
+.filter-row { display: flex; gap: 6px; margin: 8px 0; }
+.stop-list { display: flex; flex-direction: column; gap: 4px; }
+.stop-row {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 8px 6px; border-radius: 10px; cursor: pointer; color: var(--ink);
+}
+.stop-row:active { background: var(--fill); }
+.stop-row.cur { background: rgba(0,153,184,.09); }
+.row-num {
+  flex: 0 0 26px; height: 26px; border-radius: 8px;
+  font-size: 11px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; background: var(--up);
+}
+.row-num.up { background: var(--up); }
+.row-num.down { background: var(--down); }
+.row-num.turn { background: var(--turn); }
+.row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row-name { font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.row-meta { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.row-memo { color: var(--turn); font-weight: 700; }
+.row-dim { opacity: .55; }
+.list-empty { padding: 16px 4px; text-align: center; color: var(--faint); font-size: 13px; }
+
+.foot-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: #4B5563; line-height: 1.5; }
+.foot-note p { margin: 0 0 4px; }
+.foot-note .quiet { color: var(--faint); font-size: 11px; }
+.link-btn { border: 0; background: transparent; color: var(--up-dark); font-size: 12px; font-weight: 700; text-decoration: underline; padding: 4px 0; cursor: pointer; }
+
+/* ── KakaoMap overlays ───────────────────── */
+.stop-mark { width: 0; height: 0; position: relative; }
+.stop-dot {
+  position: absolute; left: 0; top: 0;
+  width: 14px; height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--up);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(15,23,42,.45);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 10px; font-weight: 800; line-height: 1;
+}
+.stop-mark.down .stop-dot { background: var(--down); }
+.stop-mark.turn .stop-dot {
+  width: 22px; height: 22px;
+  background: var(--turn);
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 2px var(--turn), 0 2px 5px rgba(15,23,42,.4);
+}
+.stop-mark.dim { opacity: .35; }
+.stop-lbl {
+  display: none;
+  position: absolute; left: 11px; top: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: #1F2937;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+body.zoom-detail .stop-lbl { display: block; }
+.stop-mark.cur .stop-dot {
+  width: 22px; height: 22px;
+  background: #0F172A;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #0F172A, 0 2px 6px rgba(15,23,42,.5);
+}
+.stop-mark.cur .stop-dot::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%; background: #fff;
+}
+.stop-mark.cur .stop-lbl { display: block; font-weight: 800; color: #0F172A; font-size: 12px; left: 14px; }
+.stop-mark.next .stop-dot { width: 18px; height: 18px; border: 2.5px solid #0F172A; }
+.stop-mark.next .stop-lbl { display: block; font-weight: 800; color: #0F172A; left: 12px; }
+.stop-mark.turn .stop-lbl { display: block; font-weight: 800; color: #B45309; font-size: 12px; left: 15px; }
+.stop-mark.cur.turn .stop-dot { background: var(--turn); box-shadow: 0 0 0 2px #0F172A, 0 2px 6px rgba(15,23,42,.5); }
+.stop-mark.cur.turn .stop-dot::after { display: none; }
+
+.bus-pin {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: #0F172A;
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 8px rgba(15,23,42,.5);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; line-height: 1;
+  pointer-events: none;
+}
+.me-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #2563EB;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(37,99,235,.35), 0 2px 6px rgba(15,23,42,.4);
+  position: relative;
+  pointer-events: none;
+}
+.me-dot::before {
+  content: ""; position: absolute; inset: -12px; border-radius: 50%;
+  background: rgba(37,99,235,.20);
+  animation: mePulse 1.8s ease-out infinite;
+}
+@keyframes mePulse {
+  0% { transform: scale(.5); opacity: .9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+.stop-popup {
+  min-width: 190px; max-width: 250px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(15,23,42,.28);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  position: relative;
+}
+.stop-popup::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px;
+  width: 14px; height: 14px; background: #fff;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 3px 3px 6px rgba(15,23,42,.12);
+}
+.sp-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.sp-num { font-size: 11px; font-weight: 800; color: #fff; background: var(--up); border-radius: 6px; padding: 2px 6px; }
+.sp-num.up { background: var(--up); }
+.sp-num.down { background: var(--down); }
+.sp-num.turn { background: var(--turn); }
+.sp-phase { font-size: 11px; color: var(--muted); font-weight: 600; }
+.sp-close { margin-left: auto; border: 0; background: transparent; font-size: 14px; color: var(--faint); cursor: pointer; padding: 0 2px; line-height: 1; }
+.sp-name { font-size: 14px; font-weight: 800; line-height: 1.3; color: #111827; }
+.sp-id { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.sp-memo { margin-top: 6px; font-size: 12px; background: #FFF7E6; color: #92400E; border-radius: 8px; padding: 5px 7px; line-height: 1.4; }
+.sp-btn {
+  margin-top: 8px; width: 100%; height: 32px;
+  border-radius: 9px; border: 1.5px solid var(--up);
+  background: #fff; color: var(--up-dark);
+  font-size: 12px; font-weight: 800; cursor: pointer;
+}
+
+/* ── Setup screen ────────────────────────── */
+#setupScreen {
+  position: fixed; inset: 0; z-index: 100;
+  background: linear-gradient(160deg, #E6F5F8 0%, #F7FAFC 45%, #EAF3F1 100%);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  overflow-y: auto;
+}
+.setup-card {
+  width: 100%; max-width: 460px;
+  background: #fff; border-radius: 22px;
+  padding: 22px 18px 18px;
+  box-shadow: 0 10px 34px rgba(15,23,42,.14);
+  margin: auto 0;
+}
+.setup-icon { font-size: 34px; line-height: 1; margin-bottom: 6px; }
+.setup-card h1 { margin: 0 0 8px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+.setup-lead { margin: 0 0 12px; font-size: 13.5px; color: #4B5563; line-height: 1.55; }
+.setup-steps { margin: 0 0 14px; padding: 0 0 0 18px; font-size: 13px; line-height: 1.7; color: #374151; }
+.setup-steps b { color: #111827; }
+.setup-input-row { display: flex; flex-direction: column; gap: 8px; }
+#keyInput {
+  width: 100%; height: 48px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 0 13px; font-size: 14px; outline: none;
+}
+#keyInput:focus { border-color: var(--up); }
+#keySaveBtn {
+  height: 48px; border: 0; border-radius: 12px;
+  background: var(--up); color: #fff;
+  font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.setup-note { margin: 12px 0 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.setup-error { margin: 0 0 10px; padding: 9px 11px; border-radius: 10px; background: #FEF2F2; color: #B91C1C; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.setup-warn { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: #FFFBEB; color: #92400E; font-size: 12.5px; line-height: 1.45; }
+.setup-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.text-btn { border: 0; background: transparent; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 0; }
+
+/* ── Toast ───────────────────────────────── */
+#toast {
+  position: absolute;
+  left: 50%; top: calc(env(safe-area-inset-top) + 88px);
+  transform: translateX(-50%);
+  background: rgba(17,24,39,.92);
+  color: #fff; font-size: 12.5px; font-weight: 600;
+  padding: 8px 14px; border-radius: 999px;
+  z-index: 30;
+  white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0; transition: opacity .2s;
+}
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map" aria-label="카카오맵 버스 노선 지도"></div>
+
+  <header id="topBar">
+    <div class="brand-pill">
+      <span class="brand-bus" aria-hidden="true">🚌</span>
+      <div class="brand-txt">
+        <strong>버스 초보 노선 내비</strong>
+        <span id="topSub">노선을 불러오는 중…</span>
+      </div>
+    </div>
+    <div class="legend-pill" aria-label="노선 범례">
+      <span><i class="lg-line"></i>상행</span>
+      <span><i class="lg-line down"></i>하행</span>
+      <span><i class="lg-turn"></i>회차지</span>
+    </div>
+  </header>
+
+  <div id="mapCtrl" role="group" aria-label="지도 조작">
+    <button id="zoomInBtn" type="button" aria-label="확대">+</button>
+    <button id="zoomOutBtn" type="button" aria-label="축소">−</button>
+    <button id="fitBtn" type="button" aria-label="노선 전체 보기" title="노선 전체 보기">⤢</button>
+    <button id="recenterBtn" type="button" aria-label="현재 정류장으로 이동" title="현재 정류장으로 이동">🎯</button>
+  </div>
+
+  <div id="statusChip" class="hidden" role="status" aria-live="polite"></div>
+
+  <div id="floatBar" role="group" aria-label="주행 미리보기와 GPS">
+    <button id="simBtn" class="fb-btn primary" type="button">▶ 미리보기</button>
+    <div class="speed-seg" role="group" aria-label="미리보기 속도">
+      <button class="spd-btn" type="button" data-speed="slow">느림</button>
+      <button class="spd-btn on" type="button" data-speed="normal">보통</button>
+      <button class="spd-btn" type="button" data-speed="fast">빠름</button>
+    </div>
+    <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false">📍 GPS</button>
+  </div>
+
+  <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
+    <button id="sheetToggle" class="sheet-grip" type="button" aria-label="정류장 목록 펼치기" aria-expanded="false">
+      <span></span>
+    </button>
+    <div class="sheet-peek">
+      <div class="route-tabs" id="routeTabs" role="tablist" aria-label="노선 선택"></div>
+      <div class="now-row">
+        <div class="now-main">
+          <div class="now-line">
+            <span class="badge b-up" id="phaseBadge">상행</span>
+            <span class="step" id="stepCounter">1 / 1</span>
+          </div>
+          <div class="cur-name" id="curName">불러오는 중…</div>
+          <div class="next-line" id="nextLine"></div>
+        </div>
+        <div class="nav-btns">
+          <button id="prevBtn" type="button" aria-label="이전 정류장">‹</button>
+          <button id="nextBtn" type="button" aria-label="다음 정류장">›</button>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-body" id="sheetBody">
+      <div class="meta-grid" id="routeMeta"></div>
+      <div class="seg-row" id="segRow" role="group" aria-label="운행 구간">
+        <button class="chip active" type="button" data-seg="all">전체 왕복</button>
+        <button class="chip" type="button" data-seg="up">상행 (회차까지)</button>
+        <button class="chip" type="button" data-seg="down">하행 (종점까지)</button>
+      </div>
+      <div class="memo-block">
+        <div class="memo-head">
+          <span>현재 정류장 메모<em>차선·회전·승객</em></span>
+          <span id="memoSaved"></span>
+        </div>
+        <textarea id="memoInput" rows="2" placeholder="예: 다음 신호 우회전, 1차로 진입, 승객 많음"></textarea>
+      </div>
+      <div class="list-head">
+        <h3>전체 정류장</h3>
+        <span id="listCount">0곳</span>
+      </div>
+      <input id="searchInput" type="search" placeholder="정류장 이름 또는 번호 검색" autocomplete="off">
+      <div class="filter-row" id="filterRow" role="group" aria-label="정류장 필터">
+        <button class="chip active" type="button" data-f="all">전체</button>
+        <button class="chip" type="button" data-f="seg">구간</button>
+        <button class="chip" type="button" data-f="memo">메모 있음</button>
+      </div>
+      <div class="stop-list" id="stopList"></div>
+      <div class="foot-note">
+        <p>실제 운행 중에는 출발 전·정차 중에만 조작해 주세요.</p>
+        <p class="quiet">지도 © Kakao · 노선·정류장 정보는 참고용이며, 실제 운행은 회사 배차 지침과 도로 표지판을 따르세요.</p>
+        <button id="keySettingBtn" class="link-btn" type="button">카카오 키 설정</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div id="setupScreen" class="hidden">
+  <div class="setup-card">
+    <div class="setup-icon" aria-hidden="true">🌐</div>
+    <h1>카카오맵 열쇠(JavaScript 키)를 넣어 주세요</h1>
+    <p class="setup-lead">이 앱은 진짜 카카오맵 지도를 불러오기 위해 무료 <b>JavaScript 키</b>가 필요해요. 한 번 넣으면 이 기기에만 저장돼요.</p>
+    <div id="setupError" class="setup-error hidden"></div>
+    <ol class="setup-steps">
+      <li><b>developers.kakao.com</b> 로그인 → <b>내 애플리케이션 → 애플리케이션 추가하기</b></li>
+      <li><b>앱 설정 → 플랫폼 → Web</b> → <b>사이트 도메인</b>에 이 페이지 주소(HTTPS) 등록</li>
+      <li><b>제품 설정 → 카카오맵</b> → <b>활성화 설정 ON</b></li>
+      <li><b>앱 키 → JavaScript 키</b> 복사 → 아래에 붙여넣기</li>
+    </ol>
+    <div class="setup-input-row">
+      <input id="keyInput" type="text" inputmode="text" placeholder="카카오 JavaScript 키 붙여넣기" autocomplete="off" spellcheck="false">
+      <button id="keySaveBtn" type="button">저장하고 지도 열기</button>
+    </div>
+    <p class="setup-note">🔒 JavaScript 키는 비밀번호가 아니라 <b>등록한 웹 도메인에서만</b> 쓰이도록 보호되는 공개 키예요. 자세한 순서는 함께 들어 있는 <b>SETUP.md</b>를 봐 주세요.</p>
+    <p id="fileWarn" class="setup-warn hidden">⚠️ 지금은 파일로 열려 있어요. 카카오 지도와 GPS는 SETUP.md 4단계처럼 <b>HTTPS 주소에 올린 뒤</b> 열어야 동작해요.</p>
+    <div class="setup-row">
+      <button id="setupClear" class="text-btn hidden" type="button">저장된 키 지우기</button>
+      <button id="setupClose" class="text-btn hidden" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 카카오맵 JavaScript SDK: https://dapi.kakao.com/v2/maps/sdk.js?appkey=YOUR_KAKAO_JS_KEY&libraries=services
+// (실제 요청 주소는 아래 loadKakaoSdk()에서 appkey=키 &libraries=services&autoload=false 로 만듭니다)
+const ROUTES = [{"id":"7","num":"7","kind":"마을 (경기·구리)","from":"구리수택차고지","turn":"구리역.롯데백화점","turnIdx":22,"first":"05:50","last":"22:20","interval":"25~50분 (1대 휴업 시 40~80분 유의)","operator":"경기여객 031-558-4255","stops":[{"n":1,"name":"구리수택차고지","id":"22164","lat":37.5936667,"lng":127.1563667},{"n":2,"name":"수택고교.SK신일.우남아파트","id":"22162","lat":37.5938833,"lng":127.1536833},{"n":3,"name":"토평주공5단지(마을)","id":"22157","lat":37.5942833,"lng":127.1517667},{"n":4,"name":"태영데시앙","id":"22154","lat":37.5935833,"lng":127.1504},{"n":5,"name":"구리여중고.청소년문화의집","id":"22150","lat":37.5917333,"lng":127.1497333},{"n":6,"name":"동명빌라","id":"22148","lat":37.5889,"lng":127.1486833},{"n":7,"name":"벌말삼거리.상록아파트","id":"22142","lat":37.5867667,"lng":127.1478833},{"n":8,"name":"삼성.e편한세상아파트","id":"22125","lat":37.5872333,"lng":127.1440167},{"n":9,"name":"토평중고교.토평마을상록아파트","id":"22189","lat":37.5894667,"lng":127.1452833},{"n":10,"name":"럭키아파트.부양초","id":"22047","lat":37.5902667,"lng":127.14365},{"n":11,"name":"구리중고교","id":"22201","lat":37.5891,"lng":127.1418167},{"n":12,"name":"장자호수공원역5번출구.한성3차.구리고교","id":"22086","lat":37.58785,"lng":127.13915},{"n":13,"name":"장자호수공원역4번출구.LG원앙.한성아파트","id":"22074","lat":37.5888667,"lng":127.13805},{"n":14,"name":"대림한숲아파트","id":"22077","lat":37.5906,"lng":127.1380333},{"n":15,"name":"일성아파트","id":"22175","lat":37.5943,"lng":127.1375667},{"n":16,"name":"구리시체육관.동방아파트","id":"22342","lat":37.5962,"lng":127.1371},{"n":17,"name":"세무서사거리.수택센트럴파크아파트","id":"22173","lat":37.5972333,"lng":127.1379333},{"n":18,"name":"구리시장입구","id":"22174","lat":37.5973167,"lng":127.1409},{"n":19,"name":"새마을금고.구리시장입구","id":"22117","lat":37.5990833,"lng":127.1427},{"n":20,"name":"남양저축은행","id":"22213","lat":37.6001167,"lng":127.14195},{"n":21,"name":"구리역7번출구.환승센터1번승강장","id":"22338","lat":37.6027,"lng":127.1408167},{"n":22,"name":"인창119안전센터.광역면접교섭센터","id":"22208","lat":37.6041833,"lng":127.1413333},{"n":23,"name":"구리역.롯데백화점","id":"22210","lat":37.6030333,"lng":127.1426333},{"n":24,"name":"남양저축은행","id":"22212","lat":37.5999833,"lng":127.1417333},{"n":25,"name":"새마을금고.구리시장입구","id":"22118","lat":37.5983833,"lng":127.1429},{"n":26,"name":"구리시장입구","id":"22181","lat":37.5975,"lng":127.1408833},{"n":27,"name":"세무서사거리.수택센트럴파크아파트","id":"22180","lat":37.5974333,"lng":127.1382667},{"n":28,"name":"구리시체육관.동방아파트","id":"22172","lat":37.5958167,"lng":127.1370167},{"n":29,"name":"한성1차아파트","id":"22169","lat":37.5937333,"lng":127.1375167},{"n":30,"name":"대림.하나아파트","id":"22075","lat":37.5908167,"lng":127.1378},{"n":31,"name":"장자호수공원역3번출구.구리.한양아파트","id":"22076","lat":37.5888,"lng":127.1378167},{"n":32,"name":"장자호수공원역6번출구","id":"22085","lat":37.5875333,"lng":127.1391833},{"n":33,"name":"구리중고교","id":"22250","lat":37.5888333,"lng":127.1418},{"n":34,"name":"토평중고교후문","id":"22036","lat":37.59035,"lng":127.1441},{"n":35,"name":"토평중고교.토평마을상록아파트","id":"22188","lat":37.5893333,"lng":127.14475},{"n":36,"name":"삼성.e편한세상아파트","id":"22122","lat":37.5869333,"lng":127.1437167},{"n":37,"name":"벌말삼거리.상록아파트","id":"22143","lat":37.5868833,"lng":127.1482667},{"n":38,"name":"동명빌라","id":"22149","lat":37.5889833,"lng":127.14905},{"n":39,"name":"구리여중고.청소년문화의집.성광교회","id":"22156","lat":37.5925167,"lng":127.1503167},{"n":40,"name":"수택고교입구(마을)","id":"22332","lat":37.5939,"lng":127.1524333},{"n":41,"name":"수택고교.SK신일.우남아파트","id":"22163","lat":37.5935167,"lng":127.1542},{"n":42,"name":"구리수택차고지맞은편","id":"22340","lat":37.59335,"lng":127.1571667},{"n":43,"name":"환경관리사업소.구리시곤충생태관","id":"22167","lat":37.5932667,"lng":127.1597},{"n":44,"name":"적환장","id":"22237","lat":37.5935833,"lng":127.16055},{"n":45,"name":"구리수택차고지","id":"22165","lat":37.5935667,"lng":127.15655}]},{"id":"201","num":"201","kind":"간선 (서울)","from":"구리수택차고지","turn":"서울역버스환승센터","turnIdx":58,"first":"04:00","last":"00:00","interval":"약 15분","stops":[{"n":1,"name":"구리수택차고지","id":"39080","lat":37.593739,"lng":127.156578,"k":"https://place.map.kakao.com/1785127437"},{"n":2,"name":"수택고교.SK신일.우남아파트","id":"39051"},{"n":3,"name":"태영데시앙","id":"39053"},{"n":4,"name":"구리여중고.청소년문화의집","id":"39066"},{"n":5,"name":"동명빌라","id":"39083"},{"n":6,"name":"벌말삼거리.상록아파트","id":"39081"},{"n":7,"name":"삼성.e편한세상아파트","id":"39086"},{"n":8,"name":"한일아파트","id":"39082"},{"n":9,"name":"장자호수공원역5번출구.한성3차.구리고교","id":"39056","lat":37.587577,"lng":127.137934,"k":"https://place.map.kakao.com/1641970134"},{"n":10,"name":"장자호수공원역4번출구.LG원앙.한성아파트","id":"39057","lat":37.587577,"lng":127.137934,"k":"https://place.map.kakao.com/1641970134"},{"n":11,"name":"대림한숲아파트","id":"39063","lat":37.590445,"lng":127.13937,"k":"https://place.map.kakao.com/7819086"},{"n":12,"name":"행정복지센터.새마을금고","id":"39077"},{"n":13,"name":"럭키아파트","id":"39059"},{"n":14,"name":"밀알마트.구리사회복지관.신토평먹자거리","id":"39074"},{"n":15,"name":"청소년문화의집.우림아파트","id":"39058"},{"n":16,"name":"구리여중고.청소년문화의집.성광교회","id":"39064"},{"n":17,"name":"검배사거리","id":"39046"},{"n":18,"name":"신정형외과의원","id":"39071"},{"n":19,"name":"수택동농협(구축협)","id":"39040"},{"n":20,"name":"남양시장.하이스트빌","id":"39048"},{"n":21,"name":"새마을금고.구리시장입구","id":"39049"},{"n":22,"name":"돌다리.구리전통시장(중)","id":"39038","lat":37.600438,"lng":127.13837,"k":"https://map.kakao.com/link/search/%EB%8F%8C%EB%8B%A4%EB%A6%AC%20%EA%B5%AC%EB%A6%AC%EC%A0%84%ED%86%B5%EC%8B%9C%EC%9E%A5"},{"n":23,"name":"한양대구리병원(중)","id":"39010"},{"n":24,"name":"교문사거리(중)","id":"39028"},{"n":25,"name":"딸기원(중)","id":"39021"},{"n":26,"name":"망우역사문화공원","id":"07444"},{"n":27,"name":"망우동고개","id":"07143"},{"n":28,"name":"금란교회","id":"07011"},{"n":29,"name":"우림시장.망우사거리","id":"07009"},{"n":30,"name":"망우역.망우지구대","id":"07007","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":31,"name":"망우역","id":"07001","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":32,"name":"상봉역.중랑우체국","id":"07003","lat":37.596903,"lng":127.085657,"k":"https://place.map.kakao.com/97032322"},{"n":33,"name":"중랑역.동부시장","id":"07005","lat":37.594843,"lng":127.07568,"k":"https://place.map.kakao.com/21160861"},{"n":34,"name":"중랑교","id":"06009"},{"n":35,"name":"삼육서울병원.삼육보건대학교","id":"06011"},{"n":36,"name":"시조사삼거리.회기역","id":"06013","lat":37.589796,"lng":127.058048,"k":"https://place.map.kakao.com/622214266"},{"n":37,"name":"우산빌딩앞","id":"06321"},{"n":38,"name":"경희대입구","id":"06271"},{"n":39,"name":"서울바이오허브","id":"06273"},{"n":40,"name":"한국과학기술원.홍릉초등학교","id":"06274"},{"n":41,"name":"세종대왕기념관","id":"06278"},{"n":42,"name":"영휘원사거리.(구)홍릉사거리","id":"06280"},{"n":43,"name":"동대문경찰서","id":"06282"},{"n":44,"name":"현대코아","id":"06285","lat":37.581506,"lng":127.044529,"k":"https://place.map.kakao.com/21329604"},{"n":45,"name":"청량리청과물도매시장","id":"06022","lat":37.57997,"lng":127.047736,"k":"https://place.map.kakao.com/8088565"},{"n":46,"name":"제기동역.서울약령시","id":"06024"},{"n":47,"name":"용두동사거리.한국의류시험연구원","id":"06026"},{"n":48,"name":"신설동역","id":"06028","lat":37.57603,"lng":127.024457,"k":"https://place.map.kakao.com/21160522"},{"n":49,"name":"동묘앞.서울혜화경찰서","id":"01044"},{"n":50,"name":"동대문역.흥인지문","id":"01037","lat":37.571142,"lng":127.009572,"k":"https://place.map.kakao.com/8638884"},{"n":51,"name":"종로6가.동대문종합시장","id":"01022"},{"n":52,"name":"종로5가.광장시장","id":"01020"},{"n":53,"name":"종로4가.종묘","id":"01018"},{"n":54,"name":"종로3가.탑골공원","id":"01016","lat":37.570421,"lng":126.992153,"k":"https://place.map.kakao.com/21160784"},{"n":55,"name":"종로2가","id":"01014","lat":37.571556,"lng":126.988209,"k":"https://place.map.kakao.com/8034648"},{"n":56,"name":"을지로입구역.광교","id":"02246","lat":37.566036,"lng":126.982195,"k":"https://place.map.kakao.com/21160622"},{"n":57,"name":"소공동.롯데영플라자","id":"02141"},{"n":58,"name":"북창동.남대문시장","id":"02127"},{"n":59,"name":"서울역버스환승센터","id":"02006","lat":37.55542,"lng":126.972747,"k":"https://place.map.kakao.com/11667262"},{"n":60,"name":"숭례문","id":"02122"},{"n":61,"name":"남대문시장앞.이회영활동터","id":"02219"},{"n":62,"name":"명동.롯데영플라자","id":"02142"},{"n":63,"name":"우리은행종로지점","id":"02139"},{"n":64,"name":"종로2가","id":"01013","lat":37.571556,"lng":126.988209,"k":"https://place.map.kakao.com/8034648"},{"n":65,"name":"종로3가.탑골공원","id":"01015","lat":37.570421,"lng":126.992153,"k":"https://place.map.kakao.com/21160784"},{"n":66,"name":"종로4가.종묘","id":"01017"},{"n":67,"name":"종로5가.광장시장","id":"01019"},{"n":68,"name":"종로6가.동대문종합시장","id":"01021"},{"n":69,"name":"동대문역.흥인지문","id":"01023","lat":37.571142,"lng":127.009572,"k":"https://place.map.kakao.com/8638884"},{"n":70,"name":"동묘앞.서울혜화경찰서","id":"01041"},{"n":71,"name":"신설동역","id":"06027","lat":37.57603,"lng":127.024457,"k":"https://place.map.kakao.com/21160522"},{"n":72,"name":"용두동사거리","id":"06025"},{"n":73,"name":"제기동역.서울약령시","id":"06023"},{"n":74,"name":"청량리수산시장","id":"06418","lat":37.57997,"lng":127.047736,"k":"https://place.map.kakao.com/8088565"},{"n":75,"name":"현대코아","id":"06284","lat":37.581506,"lng":127.044529,"k":"https://place.map.kakao.com/21329604"},{"n":76,"name":"동대문경찰서","id":"06283"},{"n":77,"name":"영휘원사거리.(구)홍릉사거리","id":"06281"},{"n":78,"name":"세종대왕기념관","id":"06279"},{"n":79,"name":"한국과학기술원.홍릉초등학교","id":"06275"},{"n":80,"name":"서울바이오허브","id":"06272"},{"n":81,"name":"경희대입구","id":"06270"},{"n":82,"name":"삼육서울병원.삼육보건대학교","id":"06012"},{"n":83,"name":"중랑교","id":"06010"},{"n":84,"name":"중랑역.동부시장","id":"07006","lat":37.594843,"lng":127.07568,"k":"https://place.map.kakao.com/21160861"},{"n":85,"name":"상봉역.중랑우체국","id":"07004","lat":37.596903,"lng":127.085657,"k":"https://place.map.kakao.com/97032322"},{"n":86,"name":"망우역","id":"07002","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":87,"name":"망우역.망우지구대","id":"07008","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":88,"name":"우림시장.망우사거리","id":"07010"},{"n":89,"name":"금란교회","id":"07012"},{"n":90,"name":"동부제일병원.망우역사문화공원","id":"07014"},{"n":91,"name":"망우역사문화공원","id":"07443"},{"n":92,"name":"딸기원(중)","id":"39026"},{"n":93,"name":"교문사거리(중)","id":"39025"},{"n":94,"name":"한양대구리병원.새마을금고(중)","id":"39029"},{"n":95,"name":"돌다리.구리전통시장(중)","id":"39045","lat":37.600438,"lng":127.13837,"k":"https://map.kakao.com/link/search/%EB%8F%8C%EB%8B%A4%EB%A6%AC%20%EA%B5%AC%EB%A6%AC%EC%A0%84%ED%86%B5%EC%8B%9C%EC%9E%A5"},{"n":96,"name":"새마을금고.구리시장입구","id":"39042"},{"n":97,"name":"남양시장","id":"39050"},{"n":98,"name":"수택동농협(구축협)","id":"39039"},{"n":99,"name":"신정형외과의원","id":"39070"},{"n":100,"name":"검배사거리","id":"39047"},{"n":101,"name":"태영데시앙","id":"39053"},{"n":102,"name":"구리여중고.청소년문화의집","id":"39066"},{"n":103,"name":"청소년문화의집.우림아파트","id":"39072"},{"n":104,"name":"밀알마트.구리사회복지관.신토평먹자거리","id":"39073"},{"n":105,"name":"럭키아파트","id":"39075"},{"n":106,"name":"행정복지센터.새마을금고","id":"39076"},{"n":107,"name":"대림.하나아파트","id":"39079"},{"n":108,"name":"장자호수공원역3번출구.구리.한양아파트","id":"39078","lat":37.587577,"lng":127.137934,"k":"https://place.map.kakao.com/1641970134"},{"n":109,"name":"장자호수공원역6번출구","id":"39060","lat":37.587577,"lng":127.137934,"k":"https://place.map.kakao.com/1641970134"},{"n":110,"name":"삼성.e편한세상아파트","id":"39087"},{"n":111,"name":"벌말삼거리.상록아파트","id":"39085"},{"n":112,"name":"동명빌라","id":"39054"},{"n":113,"name":"구리여중고.청소년문화의집.성광교회","id":"39064"},{"n":114,"name":"수택고교.SK신일.우남아파트","id":"39044"},{"n":115,"name":"환경관리사업소.구리시곤충생태관","id":"39089"},{"n":116,"name":"구리수택차고지","id":"39088","lat":37.593739,"lng":127.156578,"k":"https://place.map.kakao.com/1785127437"}]},{"id":"166-1","num":"166-1","kind":"일반 (경기·남양주)","from":"연대농장입구.도곡리종점","turn":"현대코아","turnIdx":52,"first":"05:20","last":"23:30","interval":"15~35분","stops":[{"n":1,"name":"연대농장입구.도곡리종점","id":"23436","lat":37.573992,"lng":127.226551,"k":"https://map.kakao.com/link/search/%EC%97%B0%EB%8C%80%EB%86%8D%EC%9E%A5%EC%9E%85%EA%B5%AC%20%EB%8F%84%EA%B3%A1%EB%A6%AC%EC%A2%85%EC%A0%90"},{"n":2,"name":"도곡리차고지(미정차)","id":"—"},{"n":3,"name":"쌍용스윗닷홈.우성.건영아파트","id":"23432"},{"n":4,"name":"도심역","id":"23429","lat":37.579639,"lng":127.222684,"k":"https://place.map.kakao.com/11090570"},{"n":5,"name":"쌍용아파트.덕소중고교.서희스타힐스","id":"23137"},{"n":6,"name":"두산아파트.벽산아파트","id":"23414"},{"n":7,"name":"덕소현대아파트","id":"23411"},{"n":8,"name":"와부읍사무소","id":"23876"},{"n":9,"name":"덕소아이파크","id":"49160"},{"n":10,"name":"동부센트레빌.덕소아이파크","id":"49106"},{"n":11,"name":"동부.현대아파트삼거리","id":"23434"},{"n":12,"name":"동부센트레빌아파트.덕소성당","id":"49267"},{"n":13,"name":"강산코오롱대성아파트","id":"23421"},{"n":14,"name":"새루.강산코오롱대성아파트","id":"23419"},{"n":15,"name":"KT덕소지점","id":"23416"},{"n":16,"name":"덕소초등학교후문","id":"49570"},{"n":17,"name":"덕소초등학교.와부농협본점","id":"23405"},{"n":18,"name":"덕소역","id":"23383","lat":37.586883,"lng":127.208883,"k":"https://place.map.kakao.com/2073186443"},{"n":19,"name":"주공3단지.덕소역","id":"23374","lat":37.586883,"lng":127.208883,"k":"https://place.map.kakao.com/2073186443"},{"n":20,"name":"삼패사거리.평구마을","id":"49002","lat":37.591934,"lng":127.200215,"k":"https://map.kakao.com/link/search/%EC%82%BC%ED%8C%A8%EC%82%AC%EA%B1%B0%EB%A6%AC%20%ED%8F%89%EA%B5%AC%EB%A7%88%EC%9D%84"},{"n":21,"name":"역촌마을","id":"23292"},{"n":22,"name":"강북정수장","id":"23244"},{"n":23,"name":"석실마을","id":"23193"},{"n":24,"name":"수석토성입구","id":"49465"},{"n":25,"name":"가운배수펌프장","id":"23902"},{"n":26,"name":"가운고등학교","id":"23879","lat":37.599316,"lng":127.160742,"k":"https://place.map.kakao.com/12683947"},{"n":27,"name":"경남아너스빌.더힐포레","id":"49034"},{"n":28,"name":"가운휴먼시아1.2단지.더힐포레","id":"23881"},{"n":29,"name":"가운지구입구","id":"23113"},{"n":30,"name":"가운휴먼시아.다산효성해링턴타워.새마을금고다산본점(중)","id":"23931"},{"n":31,"name":"왕숙교(미정차)","id":"—"},{"n":32,"name":"롯데백화점.구리역입구(청량리.인창동방면)(중)","id":"22231","lat":37.603269,"lng":127.143351,"k":"https://place.map.kakao.com/21160922"},{"n":33,"name":"돌다리.구리전통시장(중)","id":"22235","lat":37.600438,"lng":127.13837,"k":"https://map.kakao.com/link/search/%EB%8F%8C%EB%8B%A4%EB%A6%AC%20%EA%B5%AC%EB%A6%AC%EC%A0%84%ED%86%B5%EC%8B%9C%EC%9E%A5"},{"n":34,"name":"한양대구리병원(중)","id":"22233"},{"n":35,"name":"교문사거리(중)","id":"22232"},{"n":36,"name":"딸기원(중)","id":"22228"},{"n":37,"name":"망우역사문화공원","id":"07444"},{"n":38,"name":"망우동고개","id":"07143"},{"n":39,"name":"금란교회(중)","id":"07011"},{"n":40,"name":"우림시장.망우사거리(중)","id":"07009"},{"n":41,"name":"망우역.망우지구대(중)","id":"07007","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":42,"name":"망우역(중)","id":"07001","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":43,"name":"상봉역.중랑우체국(중)","id":"07003","lat":37.596903,"lng":127.085657,"k":"https://place.map.kakao.com/97032322"},{"n":44,"name":"중랑역.동부시장(중)","id":"07005","lat":37.594843,"lng":127.07568,"k":"https://place.map.kakao.com/21160861"},{"n":45,"name":"중랑교(중)","id":"06009"},{"n":46,"name":"삼육서울병원.삼육보건대학교","id":"06011"},{"n":47,"name":"시조사삼거리.회기역","id":"06013","lat":37.589796,"lng":127.058048,"k":"https://place.map.kakao.com/622214266"},{"n":48,"name":"시조사","id":"06115"},{"n":49,"name":"동대문노인종합복지관","id":"06999"},{"n":50,"name":"청랑리한신아파트.청량사입구","id":"06297"},{"n":51,"name":"영휘원사거리.(구)홍릉사거리","id":"06280"},{"n":52,"name":"동대문경찰서","id":"06282"},{"n":53,"name":"현대코아","id":"06285","lat":37.581506,"lng":127.044529,"k":"https://place.map.kakao.com/21329604"},{"n":54,"name":"청량리미주상가앞","id":"06112","lat":37.57997,"lng":127.047736,"k":"https://place.map.kakao.com/8088565"},{"n":55,"name":"서울성심병원","id":"06114"},{"n":56,"name":"휘경동입구","id":"06117"},{"n":57,"name":"삼육서울병원.삼육보건대학교","id":"06012"},{"n":58,"name":"중랑교(중)","id":"06010"},{"n":59,"name":"중랑역.동부시장(중)","id":"07006","lat":37.594843,"lng":127.07568,"k":"https://place.map.kakao.com/21160861"},{"n":60,"name":"상봉역.중랑우체국(중)","id":"07004","lat":37.596903,"lng":127.085657,"k":"https://place.map.kakao.com/97032322"},{"n":61,"name":"망우역(중)","id":"07002","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":62,"name":"망우역.망우지구대(중)","id":"07008","lat":37.599296,"lng":127.092367,"k":"https://place.map.kakao.com/21161053"},{"n":63,"name":"우림시장.망우사거리(중)","id":"07010"},{"n":64,"name":"금란교회(중)","id":"07012"},{"n":65,"name":"동부제일병원.망우역사문화공원(중)","id":"07014"},{"n":66,"name":"망우역사문화공원","id":"07443"},{"n":67,"name":"딸기원(중)","id":"22236"},{"n":68,"name":"교문사거리(중)","id":"22229"},{"n":69,"name":"한양대구리병원.새마을금고(중)","id":"22227"},{"n":70,"name":"돌다리.구리전통시장(중)","id":"22234","lat":37.600438,"lng":127.13837,"k":"https://map.kakao.com/link/search/%EB%8F%8C%EB%8B%A4%EB%A6%AC%20%EA%B5%AC%EB%A6%AC%EC%A0%84%ED%86%B5%EC%8B%9C%EC%9E%A5"},{"n":71,"name":"롯데백화점.구리역입구(중)","id":"22230","lat":37.603269,"lng":127.143351,"k":"https://place.map.kakao.com/21160922"},{"n":72,"name":"왕숙교(미정차)","id":"—"},{"n":73,"name":"가운휴먼시아.다산효성해링턴타워.새마을금고다산본점(중)","id":"23927"},{"n":74,"name":"가운지구입구","id":"49163"},{"n":75,"name":"가운휴먼시아1.2단지.더힐포레","id":"23880"},{"n":76,"name":"경남아너스빌.더힐포레","id":"23898"},{"n":77,"name":"가운고등학교","id":"23878","lat":37.599316,"lng":127.160742,"k":"https://place.map.kakao.com/12683947"},{"n":78,"name":"가운배수펌프장","id":"23900"},{"n":79,"name":"수석토성입구","id":"49466"},{"n":80,"name":"석실마을","id":"23207"},{"n":81,"name":"강북정수장","id":"23245"},{"n":82,"name":"역촌마을","id":"49443"},{"n":83,"name":"삼패사거리.평구마을","id":"23326","lat":37.591934,"lng":127.200215,"k":"https://map.kakao.com/link/search/%EC%82%BC%ED%8C%A8%EC%82%AC%EA%B1%B0%EB%A6%AC%20%ED%8F%89%EA%B5%AC%EB%A7%88%EC%9D%84"},{"n":84,"name":"신암아파트","id":"49805"},{"n":85,"name":"덕소역","id":"23376","lat":37.586883,"lng":127.208883,"k":"https://place.map.kakao.com/2073186443"},{"n":86,"name":"벽산메가트리움","id":"23392"},{"n":87,"name":"덕소초등학교.와부농협본점","id":"23398"},{"n":88,"name":"덕소초등학교후문","id":"49571"},{"n":89,"name":"KT덕소지점","id":"23415"},{"n":90,"name":"새루.강산코오롱대성아파트","id":"23417"},{"n":91,"name":"강산코오롱대성아파트","id":"23420"},{"n":92,"name":"강산코오롱대성아파트정문.덕소성당","id":"49266"},{"n":93,"name":"동부센트레빌.덕소아이파크","id":"49105"},{"n":94,"name":"덕소아이파크","id":"49265"},{"n":95,"name":"와부읍사무소","id":"23875"},{"n":96,"name":"덕소현대아파트","id":"23410"},{"n":97,"name":"두산아파트.벽산아파트","id":"23413"},{"n":98,"name":"쌍용아파트.덕소고교","id":"23423"},{"n":99,"name":"와부농협도곡지점.덕소중학교.해태.쌍용아파트","id":"23426"},{"n":100,"name":"도심역","id":"23430","lat":37.579639,"lng":127.222684,"k":"https://place.map.kakao.com/11090570"},{"n":101,"name":"우성.쌍용스윗닷홈.건영아파트","id":"23431"},{"n":102,"name":"연대농장입구.도곡리종점","id":"23437","lat":37.573992,"lng":127.226551,"k":"https://map.kakao.com/link/search/%EC%97%B0%EB%8C%80%EB%86%8D%EC%9E%A5%EC%9E%85%EA%B5%AC%20%EB%8F%84%EA%B3%A1%EB%A6%AC%EC%A2%85%EC%A0%90"}]}];
+const ROAD_PATHS = {"7":{"up":[[37.593673,127.156483],[37.593507,127.156498],[37.593502,127.156038],[37.593474,127.155665],[37.593481,127.154957],[37.594325,127.150863],[37.594158,127.150771],[37.592971,127.150333],[37.592333,127.150059],[37.591906,127.14992],[37.589196,127.14894],[37.588462,127.148707],[37.586791,127.148089],[37.586665,127.147969],[37.586608,127.147891],[37.586585,127.14783],[37.586569,127.147567],[37.58659,127.14712],[37.587048,127.144346],[37.587273,127.143075],[37.58736,127.143118],[37.58788,127.143254],[37.588329,127.14333],[37.588423,127.143396],[37.589679,127.145516],[37.590446,127.144734],[37.590693,127.144463],[37.589398,127.142377],[37.589192,127.142022],[37.588957,127.141775],[37.588714,127.141584],[37.587606,127.140852],[37.587664,127.140481],[37.587702,127.140054],[37.587705,127.137931],[37.589503,127.13789],[37.590514,127.137893],[37.590514,127.138124],[37.590665,127.138124],[37.590514,127.138124],[37.590514,127.137893],[37.592361,127.137922],[37.594434,127.137465],[37.595628,127.137164],[37.596435,127.137],[37.596827,127.13687],[37.597304,127.136806],[37.597449,127.142161],[37.597549,127.142735],[37.597888,127.14349],[37.598482,127.142994],[37.599005,127.142602],[37.600782,127.141368],[37.601103,127.14123],[37.601258,127.141256],[37.601891,127.141054],[37.603106,127.140595],[37.603719,127.140384],[37.604048,127.140303],[37.604444,127.142092],[37.603601,127.142439],[37.603292,127.14261],[37.603081,127.142749]],"down":[[37.603081,127.142749],[37.60295,127.142835],[37.602132,127.143472],[37.602067,127.143379],[37.601809,127.142778],[37.601515,127.142185],[37.601103,127.14123],[37.600782,127.141368],[37.59991,127.141984],[37.599314,127.142382],[37.598613,127.14289],[37.597888,127.14349],[37.597549,127.142735],[37.597449,127.142161],[37.597343,127.138273],[37.597433,127.13827],[37.597343,127.138273],[37.597304,127.136806],[37.596827,127.13687],[37.596435,127.137],[37.595628,127.137164],[37.594434,127.137465],[37.592361,127.137922],[37.590707,127.137894],[37.588657,127.137902],[37.587705,127.137931],[37.587595,127.138008],[37.587444,127.138004],[37.587451,127.139182],[37.587444,127.138004],[37.587595,127.138008],[37.587624,127.13919],[37.587618,127.140049],[37.587516,127.140949],[37.587177,127.143038],[37.58736,127.143118],[37.587897,127.143255],[37.587932,127.143074],[37.587969,127.142975],[37.588086,127.142787],[37.588151,127.1424],[37.588034,127.142376],[37.588126,127.141801],[37.588251,127.141512],[37.588794,127.141882],[37.588251,127.141512],[37.588126,127.141801],[37.588034,127.142376],[37.588151,127.1424],[37.588086,127.142787],[37.587969,127.142975],[37.587932,127.143074],[37.587897,127.143255],[37.5883,127.143322],[37.588382,127.143356],[37.588423,127.143396],[37.589679,127.145516],[37.590446,127.144734],[37.590693,127.144463],[37.590427,127.144026],[37.590693,127.144463],[37.590446,127.144734],[37.589679,127.145516],[37.588423,127.143396],[37.588329,127.14333],[37.58788,127.143254],[37.58736,127.143118],[37.587177,127.143038],[37.587039,127.143745],[37.586362,127.147931],[37.588462,127.148707],[37.589196,127.14894],[37.591906,127.14992],[37.592333,127.150059],[37.592971,127.150333],[37.594158,127.150771],[37.594325,127.150863],[37.593481,127.154957],[37.593474,127.155665],[37.593424,127.156043],[37.593418,127.157629],[37.593331,127.158109],[37.593314,127.160877],[37.593342,127.160975],[37.593385,127.161024],[37.593455,127.161036],[37.593509,127.160971],[37.593545,127.160831],[37.593534,127.158128],[37.593496,127.15763],[37.593507,127.156498],[37.593564,127.156493]]},"201":{"up":[[37.593733,127.156478],[37.593507,127.156498],[37.593481,127.154957],[37.594325,127.150863],[37.590701,127.149484],[37.591346,127.145327],[37.591145,127.14521],[37.589192,127.142022],[37.587606,127.140852],[37.587705,127.137931],[37.587597,127.137839],[37.587595,127.138008],[37.590514,127.137893],[37.590265,127.140283],[37.590657,127.140269],[37.590703,127.139302],[37.590396,127.139094],[37.590514,127.137893],[37.592361,127.137922],[37.597309,127.136805],[37.600556,127.135902],[37.600462,127.139648],[37.600737,127.140813],[37.600958,127.141294],[37.601103,127.14123],[37.600604,127.139944],[37.600565,127.138287],[37.601028,127.127442],[37.601379,127.124313],[37.600592,127.119362],[37.600764,127.117776],[37.601635,127.115941],[37.601751,127.114828],[37.601404,127.113837],[37.600536,127.112542],[37.600345,127.111763],[37.600718,127.106069],[37.600655,127.104766],[37.60011,127.101263],[37.598217,127.092879],[37.598883,127.092762],[37.598968,127.09221],[37.598874,127.092509],[37.598178,127.092694],[37.597134,127.088123],[37.600141,127.087569],[37.599994,127.087508],[37.598443,127.087813],[37.597987,127.087287],[37.597667,127.086628],[37.597093,127.084899],[37.596127,127.080968],[37.596272,127.080649],[37.596825,127.080556],[37.597239,127.080316],[37.595011,127.080148],[37.59428,127.077209],[37.595194,127.07653],[37.594224,127.072501],[37.593095,127.072728],[37.591598,127.067217],[37.59216,127.06642],[37.59252,127.0656],[37.593406,127.064654],[37.593798,127.064477],[37.594592,127.064579],[37.59479,127.06391],[37.59645,127.060272],[37.591375,127.05686],[37.591272,127.058105],[37.590477,127.058033],[37.590135,127.058126],[37.589902,127.056271],[37.590055,127.055923],[37.588135,127.053522],[37.585714,127.051508],[37.58682,127.046478],[37.58673,127.04309],[37.580781,127.045039],[37.58012,127.045008],[37.580281,127.045456],[37.581174,127.046773],[37.581129,127.047409],[37.581442,127.048188],[37.580839,127.04954],[37.579407,127.048336],[37.579318,127.048415],[37.580135,127.049128],[37.581421,127.049953],[37.581923,127.04886],[37.581832,127.04839],[37.581179,127.047342],[37.581297,127.046944],[37.581574,127.046992],[37.58012,127.045008],[37.578308,127.039047],[37.57817,127.032118],[37.577801,127.030461],[37.575927,127.023904],[37.573958,127.018755],[37.573098,127.015622],[37.570018,127.015858],[37.569962,127.009734],[37.571291,127.009305],[37.571658,127.010848],[37.571305,127.01089],[37.570031,127.009973],[37.57012,127.009758],[37.571158,127.00921],[37.571345,127.008983],[37.571189,127.008172],[37.571081,127.001954],[37.570827,126.997813],[37.568987,126.997924],[37.568783,126.996367],[37.568554,126.992375],[37.570517,126.992157],[37.570296,126.987779],[37.571803,126.987707],[37.571982,126.988172],[37.571861,126.988574],[37.571394,126.988821],[37.571458,126.989217],[37.570384,126.989459],[37.570275,126.982966],[37.568988,126.982711],[37.566085,126.982587],[37.566043,126.979046],[37.564988,126.978409],[37.564924,126.977084],[37.560869,126.975635],[37.560191,126.974693],[37.55934,126.97435],[37.557087,126.972534],[37.556748,126.972428],[37.555417,126.97245]],"down":[[37.555417,126.97245],[37.554439,126.9726],[37.554274,126.972681],[37.554238,126.972918],[37.55441,126.973099],[37.556083,126.973108],[37.557233,126.97283],[37.559168,126.974478],[37.560161,126.974884],[37.560785,126.975763],[37.562252,126.976367],[37.564706,126.977204],[37.568884,126.97722],[37.569102,126.977462],[37.568755,126.982527],[37.568015,126.986634],[37.567987,126.987743],[37.569623,126.987825],[37.571557,126.987668],[37.571803,126.987707],[37.571982,126.988172],[37.571861,126.988574],[37.571394,126.988821],[37.571458,126.989217],[37.570645,126.989427],[37.570808,126.992113],[37.570405,126.992167],[37.570688,126.997819],[37.568704,126.997943],[37.569462,127.002347],[37.569618,127.009776],[37.570298,127.009685],[37.571158,127.009274],[37.571353,127.00941],[37.571985,127.01239],[37.573687,127.018327],[37.575557,127.023313],[37.577615,127.023249],[37.578285,127.02312],[37.579043,127.024185],[37.578714,127.025876],[37.578203,127.026318],[37.577909,127.025724],[37.577115,127.024975],[37.576413,127.025621],[37.575624,127.023175],[37.574495,127.023219],[37.5745,127.023332],[37.575557,127.023313],[37.577783,127.030837],[37.578027,127.032198],[37.578229,127.039253],[37.580173,127.045256],[37.581174,127.046773],[37.581129,127.047409],[37.58143,127.047976],[37.581442,127.048188],[37.580839,127.04954],[37.579407,127.048336],[37.579318,127.048415],[37.580135,127.049128],[37.581421,127.049953],[37.581908,127.048931],[37.581921,127.048674],[37.581179,127.047342],[37.581297,127.046944],[37.581574,127.046992],[37.580611,127.045691],[37.580781,127.045039],[37.58673,127.04309],[37.58682,127.046478],[37.585617,127.051442],[37.588276,127.053668],[37.587811,127.055249],[37.58835,127.056311],[37.588982,127.058277],[37.5915,127.067285],[37.592738,127.071161],[37.593095,127.072728],[37.594224,127.072501],[37.594948,127.07531],[37.595194,127.07653],[37.594185,127.07728],[37.594974,127.080428],[37.596095,127.080471],[37.596359,127.082086],[37.597226,127.085382],[37.597987,127.087287],[37.598475,127.087924],[37.600002,127.087697],[37.600141,127.087569],[37.597048,127.088159],[37.598217,127.092879],[37.598883,127.092762],[37.598968,127.09221],[37.598874,127.092509],[37.598178,127.092694],[37.599983,127.101171],[37.600524,127.104848],[37.600585,127.105998],[37.600243,127.111674],[37.600569,127.112911],[37.601328,127.113956],[37.601632,127.114882],[37.601535,127.115824],[37.600627,127.117871],[37.600446,127.119186],[37.600481,127.11996],[37.601254,127.124026],[37.601211,127.125253],[37.600852,127.127866],[37.600426,127.138348],[37.60059,127.140382],[37.600958,127.141294],[37.601103,127.14123],[37.600712,127.140337],[37.60055,127.139593],[37.600667,127.135872],[37.597309,127.136805],[37.592361,127.137922],[37.587705,127.137931],[37.587597,127.137839],[37.587535,127.140805],[37.589192,127.142022],[37.591145,127.14521],[37.591346,127.145327],[37.590701,127.149484],[37.591906,127.14992],[37.592299,127.151672],[37.592656,127.152563],[37.593896,127.152898],[37.593559,127.154598],[37.594989,127.155064],[37.594504,127.156544],[37.59383,127.156576],[37.593733,127.156478]]},"166-1":{"up":[[37.573997,127.226666],[37.574775,127.226609],[37.575447,127.22669],[37.576381,127.226587],[37.576735,127.226296],[37.577401,127.225903],[37.578247,127.225204],[37.57857,127.224798],[37.578918,127.224172],[37.579115,127.223586],[37.579765,127.221048],[37.5795,127.21992],[37.578856,127.218465],[37.578837,127.218145],[37.578896,127.217921],[37.579111,127.217579],[37.579797,127.216784],[37.58142,127.215601],[37.583715,127.212159],[37.584708,127.210445],[37.5854,127.209501],[37.586007,127.208719],[37.58628,127.209179],[37.586705,127.208409],[37.58676,127.208465],[37.586705,127.208409],[37.587343,127.207247],[37.586628,127.206266],[37.586607,127.206053],[37.586699,127.205814],[37.587036,127.205437],[37.588741,127.204249],[37.589441,127.203597],[37.590344,127.20213],[37.591671,127.200184],[37.593337,127.198249],[37.593253,127.197886],[37.593301,127.19733],[37.593928,127.194584],[37.594219,127.1928],[37.594661,127.184505],[37.594819,127.174088],[37.594747,127.172709],[37.594046,127.168768],[37.594212,127.168462],[37.594606,127.168285],[37.594761,127.16811],[37.595139,127.167458],[37.59551,127.166568],[37.596226,127.164083],[37.596497,127.163417],[37.596739,127.163036],[37.596977,127.162843],[37.598264,127.162301],[37.599602,127.161355],[37.60132,127.159791],[37.601644,127.159571],[37.60304,127.159318],[37.604092,127.159294],[37.604423,127.159141],[37.605036,127.158694],[37.606357,127.158248],[37.60556,127.156554],[37.605332,127.155903],[37.605145,127.154804],[37.605012,127.152937],[37.604793,127.151786],[37.603665,127.147114],[37.602944,127.145284],[37.603321,127.144952],[37.603774,127.144714],[37.603473,127.143271],[37.603774,127.144714],[37.603321,127.144952],[37.602996,127.145204],[37.602847,127.145538],[37.600737,127.140813],[37.60059,127.140382],[37.600462,127.139648],[37.600426,127.13837],[37.600485,127.139846],[37.600683,127.140669],[37.600958,127.141294],[37.601103,127.14123],[37.600712,127.140337],[37.60055,127.139593],[37.600585,127.137289],[37.600805,127.133411],[37.600777,127.133061],[37.601028,127.127442],[37.60136,127.125091],[37.601379,127.124313],[37.601299,127.123552],[37.600693,127.120367],[37.600592,127.119362],[37.600764,127.117776],[37.600967,127.117221],[37.601635,127.115941],[37.60171,127.115687],[37.601751,127.114828],[37.601683,127.114479],[37.601404,127.113837],[37.600764,127.113002],[37.600536,127.112542],[37.600345,127.111763],[37.600318,127.111417],[37.600428,127.109684],[37.600718,127.106069],[37.600655,127.104766],[37.600324,127.102338],[37.60011,127.101263],[37.598826,127.095303],[37.598346,127.093574],[37.598217,127.092879],[37.598883,127.092762],[37.598941,127.092634],[37.598874,127.092509],[37.598968,127.092211],[37.598874,127.092509],[37.598178,127.092694],[37.598086,127.092058],[37.597134,127.088123],[37.600141,127.087569],[37.599994,127.087508],[37.598888,127.08767],[37.598443,127.087813],[37.597987,127.087287],[37.597667,127.086628],[37.597093,127.084899],[37.596359,127.082086],[37.596127,127.080968],[37.596272,127.080649],[37.596523,127.080561],[37.596825,127.080556],[37.597239,127.080316],[37.596961,127.08023],[37.595011,127.080148],[37.59428,127.077209],[37.595194,127.07653],[37.595053,127.075828],[37.594987,127.075611],[37.595194,127.07653],[37.59428,127.077209],[37.593931,127.075733],[37.593267,127.073513],[37.592738,127.071161],[37.591991,127.068403],[37.591598,127.067217],[37.591721,127.067124],[37.59216,127.06642],[37.59252,127.0656],[37.593406,127.064654],[37.593798,127.064477],[37.594592,127.064579],[37.59479,127.06391],[37.59645,127.060272],[37.590055,127.055923],[37.589902,127.056271],[37.590082,127.057955],[37.589902,127.056271],[37.590055,127.055923],[37.588913,127.054379],[37.587869,127.053279],[37.587083,127.052628],[37.586974,127.052631],[37.586245,127.052045],[37.586004,127.051826],[37.585982,127.051726],[37.584481,127.050516],[37.584049,127.050093],[37.582559,127.048313],[37.580611,127.045691],[37.580662,127.045243],[37.580781,127.045039],[37.581561,127.044777]],"down":[[37.581561,127.044777],[37.580781,127.045039],[37.58012,127.045008],[37.580281,127.045456],[37.580901,127.046238],[37.580985,127.046562],[37.581174,127.046773],[37.581204,127.046919],[37.581115,127.047198],[37.581129,127.047409],[37.58143,127.047976],[37.581442,127.048188],[37.580839,127.04954],[37.580741,127.049405],[37.579407,127.048336],[37.579361,127.048307],[37.579318,127.048415],[37.580135,127.049128],[37.581374,127.049916],[37.580747,127.051281],[37.580734,127.051382],[37.580858,127.051549],[37.583422,127.053652],[37.585206,127.052404],[37.58555,127.051834],[37.585826,127.051781],[37.586047,127.051877],[37.586974,127.052631],[37.587083,127.052628],[37.588276,127.053668],[37.587813,127.054988],[37.587811,127.055249],[37.58835,127.056311],[37.588838,127.057979],[37.588982,127.058277],[37.589738,127.061222],[37.590013,127.062181],[37.59016,127.062358],[37.591117,127.065698],[37.59117,127.066115],[37.5915,127.067285],[37.592256,127.069519],[37.592738,127.071161],[37.593095,127.072728],[37.594224,127.072501],[37.594948,127.07531],[37.595194,127.07653],[37.594185,127.07728],[37.594974,127.080428],[37.596095,127.080471],[37.596115,127.080911],[37.596359,127.082086],[37.597226,127.085382],[37.597667,127.086628],[37.597987,127.087287],[37.598388,127.087699],[37.598475,127.087924],[37.600002,127.087697],[37.600141,127.087569],[37.597048,127.088159],[37.597606,127.090729],[37.598217,127.092879],[37.598883,127.092762],[37.598941,127.092634],[37.598874,127.092509],[37.598968,127.092211],[37.598874,127.092509],[37.598178,127.092694],[37.598606,127.095084],[37.599983,127.101171],[37.600196,127.102338],[37.600257,127.103226],[37.600524,127.104848],[37.600585,127.105998],[37.600243,127.111674],[37.600368,127.112316],[37.600569,127.112911],[37.601328,127.113956],[37.601575,127.114524],[37.601632,127.114882],[37.601535,127.115824],[37.600627,127.117871],[37.600446,127.119186],[37.600481,127.11996],[37.601205,127.123655],[37.601259,127.1244],[37.601211,127.125253],[37.600852,127.127866],[37.600797,127.130214],[37.600649,127.132589],[37.600649,127.133829],[37.600445,127.137717],[37.600448,127.139482],[37.60059,127.140382],[37.600737,127.140813],[37.602847,127.145538],[37.602996,127.145204],[37.603321,127.144952],[37.603774,127.144714],[37.603367,127.142809],[37.603387,127.142557],[37.602898,127.142881],[37.603321,127.144952],[37.602996,127.145204],[37.602847,127.145538],[37.603546,127.147254],[37.604354,127.150443],[37.604842,127.152706],[37.605061,127.155414],[37.605235,127.156157],[37.605599,127.157051],[37.605345,127.157232],[37.605164,127.157549],[37.605061,127.157875],[37.605077,127.158676],[37.604581,127.159039],[37.604092,127.159294],[37.60304,127.159318],[37.601644,127.159571],[37.60132,127.159791],[37.599435,127.161479],[37.598264,127.162301],[37.596977,127.162843],[37.596739,127.163036],[37.596497,127.163417],[37.596226,127.164083],[37.59551,127.166568],[37.595139,127.167458],[37.594606,127.168285],[37.594372,127.168425],[37.593913,127.168543],[37.594618,127.172537],[37.594702,127.173502],[37.59472,127.177081],[37.594574,127.184725],[37.594164,127.19281],[37.593932,127.194246],[37.59321,127.197358],[37.593156,127.197783],[37.593274,127.198328],[37.591671,127.200184],[37.591047,127.20078],[37.589257,127.203322],[37.589177,127.203723],[37.589248,127.204075],[37.589141,127.204227],[37.588495,127.204739],[37.588263,127.205104],[37.588292,127.205518],[37.586705,127.208409],[37.58676,127.208465],[37.586705,127.208409],[37.58628,127.209179],[37.584826,127.212091],[37.583715,127.212159],[37.58142,127.215601],[37.579797,127.216784],[37.579111,127.217579],[37.578896,127.217921],[37.578837,127.218145],[37.578856,127.218465],[37.5795,127.21992],[37.579765,127.221048],[37.579115,127.223586],[37.578918,127.224172],[37.57857,127.224798],[37.578247,127.225204],[37.577401,127.225903],[37.576735,127.226296],[37.576381,127.226587],[37.575447,127.22669],[37.574775,127.226609],[37.573997,127.226666]]}};
+
+(function () {
+  "use strict";
+
+  /* ── 1. 설정 ─────────────────────────────── */
+  // ↓↓ 카카오 JavaScript 키를 여기에 붙여넣어도 됩니다 ("여기에..." 자리를 지우고 키를 넣으세요).
+  //    또는 앱 첫 화면의 입력칸에 붙여넣으면 그 기기의 저장소(localStorage)에 저장돼요.
+  const KAKAO_JS_KEY = "여기에_카카오_자바스크립트_키_입력";
+  const KEY_PLACEHOLDERS = ["여기에_카카오_자바스크립트_키_입력", "YOUR_KAKAO_JS_KEY", "YOUR_APP_KEY", ""];
+  const LS = "busnavi:";
+  const LS_KEY = LS + "kakaoJsKey";
+  const DEFAULT_ROUTE = "201";
+  const SPEEDS = {
+    slow: { label: "느림", dur: 110 },
+    normal: { label: "보통", dur: 65 },
+    fast: { label: "빠름", dur: 35 }
+  };
+
+  /* ── 2. 유틸 ─────────────────────────────── */
+  function $(id) { return document.getElementById(id); }
+  function getPref(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function setPref(key, val) {
+    try {
+      if (val === "" || val === null || val === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(val));
+    } catch (e) {}
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function haversineM(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = function (d) { return d * Math.PI / 180; };
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function fmtDist(m) {
+    return m < 1000 ? Math.round(m) + "m" : (m / 1000).toFixed(1) + "km";
+  }
+  function noteKey(rid, idx) { return LS + "note:" + rid + ":" + idx; }
+  function posKey(rid) { return LS + "pos:" + rid; }
+
+  /* ── 3. 도로 선 기하 ──────────────────────── */
+  function cumulative(path) {
+    const cum = [0];
+    for (let i = 1; i < path.length; i++) {
+      cum.push(cum[i - 1] + haversineM(path[i - 1].lat, path[i - 1].lng, path[i].lat, path[i].lng));
+    }
+    return cum;
+  }
+  function pointAtArc(path, cum, arc) {
+    const total = cum[cum.length - 1];
+    if (arc <= 0) return { lat: path[0].lat, lng: path[0].lng };
+    if (arc >= total) {
+      const p = path[path.length - 1];
+      return { lat: p.lat, lng: p.lng };
+    }
+    let lo = 0, hi = cum.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= arc) lo = mid; else hi = mid;
+    }
+    const seg = cum[hi] - cum[lo];
+    const t = seg > 0 ? (arc - cum[lo]) / seg : 0;
+    const a = path[lo], b = path[hi];
+    return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+  }
+  function nearestOnPath(path, cum, lat, lng) {
+    const lat0 = path[0].lat * Math.PI / 180;
+    const kx = Math.cos(lat0) * 111320, ky = 110540;
+    const px = lng * kx, py = lat * ky;
+    let bestDist = Infinity, bestArc = 0;
+    for (let i = 1; i < path.length; i++) {
+      const ax = path[i - 1].lng * kx, ay = path[i - 1].lat * ky;
+      const bx = path[i].lng * kx, by = path[i].lat * ky;
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const qx = ax + dx * t, qy = ay + dy * t;
+      const d = Math.hypot(px - qx, py - qy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestArc = cum[i - 1] + (cum[i] - cum[i - 1]) * t;
+      }
+    }
+    return { dist: bestDist, arc: bestArc, point: pointAtArc(path, cum, bestArc) };
+  }
+
+  /* ── 4. 노선 데이터 준비 (정류장 좌표·노선 위 거리) ── */
+  function buildRuntime(r) {
+    const rp = ROAD_PATHS[r.id];
+    const upPath = rp.up.map(function (c) { return { lat: c[0], lng: c[1] }; });
+    const downPath = rp.down.map(function (c) { return { lat: c[0], lng: c[1] }; });
+    const upCum = cumulative(upPath);
+    const downCum = cumulative(downPath);
+    const upLen = upCum[upCum.length - 1];
+    const tripPath = upPath.concat(downPath.slice(1));
+    const tripCum = cumulative(tripPath);
+    const totalLen = tripCum[tripCum.length - 1];
+
+    const stops = r.stops;
+    const N = stops.length;
+    const turn = r.turnIdx;
+    const coords = new Array(N);
+    const legArc = new Array(N);
+    const known = new Array(N);
+
+    function fillLeg(lo, hi, path, cum) {
+      const legLen = cum[cum.length - 1];
+      const knownIdx = [];
+      for (let i = lo; i <= hi; i++) {
+        const s = stops[i];
+        if (s.lat !== undefined && s.lat !== null && s.lng !== undefined && s.lng !== null) {
+          const n = nearestOnPath(path, cum, s.lat, s.lng);
+          coords[i] = { lat: s.lat, lng: s.lng };
+          legArc[i] = n.arc;
+          known[i] = true;
+          knownIdx.push(i);
+        }
+      }
+      for (let i = lo; i <= hi; i++) {
+        if (known[i]) continue;
+        let prev = null, next = null;
+        for (let k = 0; k < knownIdx.length; k++) {
+          const ki = knownIdx[k];
+          if (ki < i) prev = ki;
+          else if (ki > i) { next = ki; break; }
+        }
+        let arc;
+        if (prev !== null && next !== null) {
+          arc = legArc[prev] + (legArc[next] - legArc[prev]) * ((i - prev) / (next - prev));
+        } else if (prev !== null) {
+          arc = legArc[prev] + (legLen - legArc[prev]) * ((i - prev) / (hi - prev + 1));
+        } else if (next !== null) {
+          arc = legArc[next] * (1 - (next - i) / (next - lo + 1));
+        } else {
+          arc = legLen * ((i - lo) / (hi - lo + 1));
+        }
+        if (arc < 0) arc = 0; else if (arc > legLen) arc = legLen;
+        legArc[i] = arc;
+        coords[i] = pointAtArc(path, cum, arc);
+      }
+    }
+    fillLeg(0, turn, upPath, upCum);
+    fillLeg(turn, N - 1, downPath, downCum);
+
+    // 전체 왕복(trip) 기준 거리 — 정류장 순서대로 단조 증가하게 보정
+    const stopArc = new Array(N);
+    for (let i = 0; i <= turn; i++) stopArc[i] = Math.min(upLen, legArc[i]);
+    for (let i = turn; i < N; i++) stopArc[i] = Math.min(totalLen, upLen + legArc[i]);
+    for (let i = 1; i < N; i++) {
+      if (stopArc[i] < stopArc[i - 1] + 0.5) stopArc[i] = stopArc[i - 1] + 0.5;
+    }
+    for (let i = 0; i < N; i++) if (stopArc[i] > totalLen) stopArc[i] = totalLen;
+
+    return {
+      route: r,
+      upPath: upPath,
+      downPath: downPath,
+      upCum: upCum,
+      downCum: downCum,
+      upLen: upLen,
+      tripPath: tripPath,
+      tripCum: tripCum,
+      totalLen: totalLen,
+      coords: coords,
+      stopArc: stopArc
+    };
+  }
+
+  /* ── 5. 상태 ─────────────────────────────── */
+  const state = {
+    runtime: {},
+    rt: null,
+    routeId: null,
+    segMode: "all",
+    speed: "normal",
+    filterMode: "all",
+    currentIdx: 0,
+    popupIdx: null,
+    popupOpenedAt: 0,
+    map: null,
+    ready: false,
+    overlays: { polylines: [], bus: null, me: null, popup: null },
+    stopMarks: [],
+    preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0 },
+    gps: { active: false, watchId: null, follow: true, lat: null, lng: null, gotFix: false, text: "", warn: false },
+    msg: "",
+    msgWarn: false,
+    msgUntil: 0,
+    toastTimer: null,
+    loadingKey: false
+  };
+
+  /* ── 6. 키 관리 ──────────────────────────── */
+  function isPlaceholderKey(k) {
+    if (!k) return true;
+    const t = String(k).trim();
+    if (!t) return true;
+    if (KEY_PLACEHOLDERS.indexOf(t) !== -1) return true;
+    if (t.indexOf("여기에") === 0) return true;
+    return false;
+  }
+  function getKakaoKey() {
+    let saved = "";
+    try { saved = (localStorage.getItem(LS_KEY) || "").trim(); } catch (e) {}
+    if (saved && !isPlaceholderKey(saved)) return saved;
+    let constKey = (typeof KAKAO_JS_KEY === "string" ? KAKAO_JS_KEY : "").trim();
+    if (constKey && !isPlaceholderKey(constKey)) return constKey;
+    return "";
+  }
+  function isSecureOrigin() {
+    if (window.isSecureContext) return true;
+    const h = location.hostname;
+    return h === "localhost" || h === "127.0.0.1";
+  }
+  function loadKakaoSdk(key) {
+    return new Promise(function (resolve, reject) {
+      let settled = false;
+      function finish(ok, err) {
+        if (settled) return;
+        settled = true;
+        if (ok) resolve(); else reject(err);
+      }
+      function afterScript() {
+        if (!(window.kakao && window.kakao.maps && window.kakao.maps.load)) {
+          finish(false, new Error("카카오 SDK를 초기화하지 못했어요"));
+          return;
+        }
+        try {
+          window.kakao.maps.load(function () { finish(true); });
+        } catch (e) {
+          finish(false, e);
+        }
+      }
+      if (window.kakao && window.kakao.maps && window.kakao.maps.load) {
+        afterScript();
+        return;
+      }
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + encodeURIComponent(key) + "&libraries=services&autoload=false";
+      s.onload = afterScript;
+      s.onerror = function () { finish(false, new Error("카카오 SDK를 불러오지 못했어요 (인터넷 연결 또는 키 확인)")); };
+      document.head.appendChild(s);
+      setTimeout(function () { finish(false, new Error("카카오 SDK 응답이 없어요")); }, 15000);
+    });
+  }
+
+  /* ── 7. 상태 표시 · 토스트 ────────────────── */
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  }
+  function setMsg(text, warn, ms) {
+    state.msg = text;
+    state.msgWarn = !!warn;
+    state.msgUntil = Date.now() + (ms || 4000);
+    syncStatus();
+    setTimeout(syncStatus, (ms || 4000) + 80);
+  }
+  function syncStatus() {
+    const chip = $("statusChip");
+    let text = "", warn = false;
+    if (state.gps.active) {
+      text = state.gps.text || "📍 내 위치를 확인하는 중…";
+      warn = !!state.gps.warn;
+    } else if (state.preview.playing && state.rt) {
+      const r = state.rt.route;
+      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + " · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
+      if (!state.preview.follow) text += " · 🎯 를 누르면 다시 따라가요";
+    } else if (state.msg && Date.now() < state.msgUntil) {
+      text = state.msg;
+      warn = !!state.msgWarn;
+    }
+    if (!text) {
+      chip.classList.add("hidden");
+      chip.classList.remove("warn");
+      chip.textContent = "";
+      return;
+    }
+    chip.textContent = text;
+    chip.classList.toggle("warn", warn);
+    chip.classList.remove("hidden");
+  }
+
+  /* ── 8. 지도 · 오버레이 ───────────────────── */
+  function latLngOf(p) { return new window.kakao.maps.LatLng(p.lat, p.lng); }
+  function preventMapEvent() {
+    try {
+      const ev = window.kakao && window.kakao.maps && window.kakao.maps.event;
+      if (ev && typeof ev.preventMap === "function") ev.preventMap();
+    } catch (e) {}
+  }
+
+  function updateZoomClass() {
+    if (!state.ready) return;
+    document.body.classList.toggle("zoom-detail", state.map.getLevel() <= 4);
+  }
+  function onUserDragStart() {
+    if (state.preview.playing && state.preview.follow) {
+      state.preview.follow = false;
+      syncStatus();
+    }
+    if (state.gps.active && state.gps.follow) state.gps.follow = false;
+    if (state.popupIdx !== null) {
+      state.popupIdx = null;
+      updatePopup();
+    }
+  }
+  function clearRouteOverlays() {
+    state.overlays.polylines.forEach(function (pl) { try { pl.setMap(null); } catch (e) {} });
+    state.overlays.polylines = [];
+    state.stopMarks.forEach(function (m) { try { m.ov.setMap(null); } catch (e) {} });
+    state.stopMarks = [];
+    if (state.overlays.bus) { try { state.overlays.bus.setMap(null); } catch (e) {} state.overlays.bus = null; }
+    if (state.overlays.me) { try { state.overlays.me.setMap(null); } catch (e) {} state.overlays.me = null; }
+    if (state.overlays.popup) { try { state.overlays.popup.setMap(null); } catch (e) {} state.overlays.popup = null; }
+  }
+  function renderRouteOverlays() {
+    clearRouteOverlays();
+    const rt = state.rt, r = rt.route, map = state.map, K = window.kakao.maps;
+    const upLLs = rt.upPath.map(latLngOf);
+    const downLLs = rt.downPath.map(latLngOf);
+    function addPoly(path, opts) {
+      const pl = new K.Polyline(Object.assign({ map: map, path: path }, opts));
+      state.overlays.polylines.push(pl);
+    }
+    // 상행: 흰 테두리 + 얇은 청록 실선 / 하행: 흰 테두리 + 얇은 초록 점선
+    addPoly(upLLs, { strokeWeight: 7, strokeColor: "#FFFFFF", strokeOpacity: 0.95, strokeStyle: "solid", zIndex: 1 });
+    addPoly(upLLs, { strokeWeight: 3.4, strokeColor: "#0099B8", strokeOpacity: 1, strokeStyle: "solid", zIndex: 2 });
+    addPoly(downLLs, { strokeWeight: 6.5, strokeColor: "#FFFFFF", strokeOpacity: 0.9, strokeStyle: "solid", zIndex: 1 });
+    addPoly(downLLs, { strokeWeight: 3, strokeColor: "#059669", strokeOpacity: 1, strokeStyle: "shortdash", zIndex: 2 });
+
+    state.stopMarks = [];
+    r.stops.forEach(function (s, i) {
+      const c = rt.coords[i];
+      const leg = i < r.turnIdx ? "up" : (i === r.turnIdx ? "turn" : "down");
+      const el = document.createElement("div");
+      el.className = "stop-mark " + leg;
+      const dot = document.createElement("span");
+      dot.className = "stop-dot";
+      if (leg === "turn") dot.textContent = "↩";
+      const lbl = document.createElement("span");
+      lbl.className = "stop-lbl";
+      lbl.textContent = (leg === "turn" ? "회차 · " : "") + s.name;
+      el.appendChild(dot);
+      el.appendChild(lbl);
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        preventMapEvent();
+        selectStop(i, { center: true, popup: true });
+      });
+      const ov = new K.CustomOverlay({
+        map: map,
+        position: new K.LatLng(c.lat, c.lng),
+        content: el,
+        xAnchor: 0.5,
+        yAnchor: 0.5,
+        zIndex: leg === "turn" ? 8 : 5,
+        clickable: true
+      });
+      state.stopMarks.push({ el: el, ov: ov });
+    });
+
+    const busEl = document.createElement("div");
+    busEl.className = "bus-pin";
+    busEl.textContent = "🚌";
+    const bc = rt.coords[state.currentIdx];
+    state.overlays.bus = new K.CustomOverlay({
+      map: map,
+      position: new K.LatLng(bc.lat, bc.lng),
+      content: busEl,
+      xAnchor: 0.5,
+      yAnchor: 0.55,
+      zIndex: 15
+    });
+  }
+  function setBusToCurrentStop() {
+    if (!state.overlays.bus || !state.rt) return;
+    const c = state.rt.coords[state.currentIdx];
+    state.overlays.bus.setPosition(new window.kakao.maps.LatLng(c.lat, c.lng));
+  }
+  function updateStopStates() {
+    if (!state.rt) return;
+    const rng = currentRange();
+    const next = nextIdxOf();
+    const turn = state.rt.route.turnIdx;
+    for (let i = 0; i < state.stopMarks.length; i++) {
+      const m = state.stopMarks[i];
+      const isCur = i === state.currentIdx;
+      const isNext = i === next;
+      m.el.classList.toggle("cur", isCur);
+      m.el.classList.toggle("next", isNext);
+      m.el.classList.toggle("dim", i < rng.from || i > rng.to);
+      const z = isCur ? 14 : (isNext ? 10 : (i === turn ? 8 : 5));
+      if (m.ov && typeof m.ov.setZIndex === "function") {
+        try { m.ov.setZIndex(z); } catch (e) {}
+      }
+    }
+  }
+  function updatePopup() {
+    if (state.overlays.popup) {
+      try { state.overlays.popup.setMap(null); } catch (e) {}
+      state.overlays.popup = null;
+    }
+    if (state.popupIdx === null || !state.ready || !state.rt) return;
+    const rt = state.rt, r = rt.route, idx = state.popupIdx;
+    const s = r.stops[idx], c = rt.coords[idx], ph = phaseOf(r, idx);
+    const memo = getPref(noteKey(r.id, idx), "");
+    const el = document.createElement("div");
+    el.className = "stop-popup";
+    const idTxt = s.id && s.id !== "—" ? "정류장 ID " + s.id : "미정차 정류장";
+    el.innerHTML =
+      '<div class="sp-top"><span class="sp-num ' + ph.leg + '">' + (idx + 1) + '번</span>' +
+      '<span class="sp-phase">' + ph.label + '</span>' +
+      '<button type="button" class="sp-close" aria-label="정류장 정보 닫기">✕</button></div>' +
+      '<div class="sp-name">' + esc(s.name) + '</div>' +
+      '<div class="sp-id">' + esc(idTxt) + (s.lat ? " · GPS 좌표 있음" : " · 도로 선 기준 위치") + '</div>' +
+      (memo ? '<div class="sp-memo">메모: ' + esc(memo) + '</div>' : '') +
+      '<button type="button" class="sp-btn">' + (memo ? "메모 수정" : "이 정류장 메모 쓰기") + '</button>';
+    el.addEventListener("click", function (ev) { ev.stopPropagation(); preventMapEvent(); });
+    el.querySelector(".sp-close").addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      preventMapEvent();
+      state.popupIdx = null;
+      updatePopup();
+    });
+    el.querySelector(".sp-btn").addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      preventMapEvent();
+      state.popupIdx = null;
+      updatePopup();
+      setSheetExpanded(true);
+      setTimeout(function () {
+        const mi = $("memoInput");
+        try { mi.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+        mi.focus();
+      }, 80);
+    });
+    state.overlays.popup = new window.kakao.maps.CustomOverlay({
+      map: state.map,
+      position: new window.kakao.maps.LatLng(c.lat, c.lng),
+      content: el,
+      xAnchor: 0.5,
+      yAnchor: 1.08,
+      zIndex: 25,
+      clickable: true
+    });
+  }
+
+  /* ── 9. 구간·구간 거리 도우미 ─────────────── */
+  function normalizeSeg(v) {
+    return (v === "up" || v === "down" || v === "all") ? v : "all";
+  }
+  function getRangeFor(rt, seg) {
+    const N = rt.route.stops.length, turn = rt.route.turnIdx;
+    if (seg === "up") return { from: 0, to: turn };
+    if (seg === "down") return { from: turn, to: N - 1 };
+    return { from: 0, to: N - 1 };
+  }
+  function currentRange() { return getRangeFor(state.rt, state.segMode); }
+  function nextIdxOf() {
+    const rng = currentRange();
+    return state.currentIdx < rng.to ? state.currentIdx + 1 : -1;
+  }
+  function phaseOf(r, i) {
+    if (i === r.turnIdx) return { label: "회차지", cls: "b-turn", leg: "turn" };
+    if (i < r.turnIdx) return { label: "상행", cls: "b-up", leg: "up" };
+    return { label: "하행", cls: "b-down", leg: "down" };
+  }
+
+  /* ── 10. 화면 그리기 ──────────────────────── */
+  function buildRouteTabs() {
+    const box = $("routeTabs");
+    box.innerHTML = "";
+    ROUTES.forEach(function (r) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "route-tab";
+      b.dataset.route = r.id;
+      b.setAttribute("role", "tab");
+      b.textContent = r.num + "번";
+      b.addEventListener("click", function () {
+        if (!state.ready) return;
+        if (state.routeId !== r.id) openRoute(r.id, false);
+      });
+      box.appendChild(b);
+    });
+  }
+  function syncRouteTabs() {
+    document.querySelectorAll("#routeTabs .route-tab").forEach(function (b) {
+      const on = b.dataset.route === state.routeId;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  function syncSegUI() {
+    document.querySelectorAll("#segRow .chip").forEach(function (ch) {
+      ch.classList.toggle("active", ch.dataset.seg === state.segMode);
+    });
+  }
+  function syncSpeedUI() {
+    document.querySelectorAll(".spd-btn").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.speed === state.speed);
+    });
+  }
+  function syncGpsButton() {
+    const gb = $("gpsBtn");
+    gb.classList.toggle("active", state.gps.active);
+    gb.setAttribute("aria-pressed", state.gps.active ? "true" : "false");
+    gb.textContent = state.gps.active ? "📍 GPS 끄기" : "📍 GPS";
+  }
+  function syncSimButton() {
+    const sb = $("simBtn");
+    sb.classList.toggle("playing", state.preview.playing);
+    sb.textContent = state.preview.playing ? "■ 정지" : "▶ 미리보기";
+  }
+  function updateTopBar() {
+    const r = state.rt.route;
+    $("topSub").textContent = r.num + "번 · " + r.from + " ↔ " + r.turn;
+  }
+  function renderDrive() {
+    const rt = state.rt, r = rt.route, idx = state.currentIdx;
+    const rng = currentRange();
+    const ph = phaseOf(r, idx);
+    const badge = $("phaseBadge");
+    badge.textContent = ph.label;
+    badge.className = "badge " + ph.cls;
+    const stepPos = idx - rng.from + 1;
+    const stepTotal = rng.to - rng.from + 1;
+    $("stepCounter").textContent = stepPos + " / " + stepTotal + " · 전체 " + (idx + 1) + "번";
+    $("curName").textContent = r.stops[idx].name;
+    const ni = nextIdxOf();
+    const nextLine = $("nextLine");
+    if (ni >= 0) {
+      nextLine.innerHTML = "다음 · <strong>" + esc(r.stops[ni].name) + "</strong> (" + (ni + 1) + "번)";
+    } else {
+      nextLine.innerHTML = "구간 종점이에요 · <strong>처음부터 다시 보기</strong>";
+    }
+    $("prevBtn").disabled = idx <= rng.from;
+    const nb = $("nextBtn");
+    if (idx >= rng.to) {
+      nb.textContent = "↺";
+      nb.setAttribute("aria-label", "구간 처음으로");
+    } else {
+      nb.textContent = "›";
+      nb.setAttribute("aria-label", "다음 정류장");
+    }
+    const memo = getPref(noteKey(r.id, idx), "");
+    const mi = $("memoInput");
+    if (document.activeElement !== mi) mi.value = memo;
+    $("memoSaved").textContent = memo ? "저장됨" : "";
+    $("routeMeta").innerHTML =
+      '<div class="meta-item">유형<b>' + esc(r.kind) + '</b></div>' +
+      '<div class="meta-item">회차지<b>' + esc(r.turn) + ' (' + (r.turnIdx + 1) + '번)</b></div>' +
+      '<div class="meta-item">첫차 / 막차<b>' + esc(r.first) + ' / ' + esc(r.last) + '</b></div>' +
+      '<div class="meta-item">배차 간격<b>' + esc(r.interval) + '</b></div>' +
+      '<div class="meta-item wide">운수회사<b>' + esc(r.operator || "정보 없음") + '</b></div>';
+  }
+  function renderList() {
+    const rt = state.rt;
+    if (!rt) return;
+    const r = rt.route;
+    const rng = currentRange();
+    const q = ($("searchInput").value || "").trim().toLowerCase();
+    const box = $("stopList");
+    const items = [];
+    for (let i = 0; i < r.stops.length; i++) {
+      const s = r.stops[i];
+      const inSeg = i >= rng.from && i <= rng.to;
+      const memo = getPref(noteKey(r.id, i), "");
+      if (state.filterMode === "seg" && !inSeg) continue;
+      if (state.filterMode === "memo" && !memo) continue;
+      if (q && s.name.toLowerCase().indexOf(q) === -1 && String(s.id).indexOf(q) === -1 && String(i + 1).indexOf(q) === -1) continue;
+      items.push({ i: i, s: s, inSeg: inSeg, memo: memo });
+    }
+    $("listCount").textContent = items.length + "곳";
+    if (!items.length) {
+      box.innerHTML = '<div class="list-empty">조건에 맞는 정류장이 없어요.</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    items.forEach(function (it) {
+      const ph = phaseOf(r, it.i);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "stop-row" + (it.i === state.currentIdx ? " cur" : "") + (!it.inSeg ? " row-dim" : "");
+      btn.dataset.idx = String(it.i);
+      const idTxt = it.s.id && it.s.id !== "—" ? it.s.id : "미정차";
+      btn.innerHTML =
+        '<span class="row-num ' + ph.leg + '">' + (it.i + 1) + '</span>' +
+        '<span class="row-main">' +
+          '<span class="row-name">' + esc(it.s.name) + '</span>' +
+          '<span class="row-meta">' + ph.label + ' · ' + esc(idTxt) +
+            (it.memo ? ' · <span class="row-memo">메모 있음</span>' : '') + '</span>' +
+        '</span>';
+      frag.appendChild(btn);
+    });
+    box.innerHTML = "";
+    box.appendChild(frag);
+  }
+  function updateSheetH() {
+    const sheet = $("sheet");
+    if (!sheet) return;
+    document.documentElement.style.setProperty("--sheetH", sheet.offsetHeight + "px");
+  }
+  function setSheetExpanded(expanded) {
+    const sheet = $("sheet");
+    sheet.classList.toggle("collapsed", !expanded);
+    $("sheetToggle").setAttribute("aria-expanded", expanded ? "true" : "false");
+    $("sheetToggle").setAttribute("aria-label", expanded ? "정류장 목록 접기" : "정류장 목록 펼치기");
+    if (expanded) renderList();
+    requestAnimationFrame(updateSheetH);
+    setTimeout(updateSheetH, 220);
+  }
+
+  /* ── 11. 노선 열기 · 정류장 선택 ──────────── */
+  function pickInitialRoute() {
+    const saved = getPref(LS + "route", DEFAULT_ROUTE);
+    const ok = ROUTES.some(function (r) { return r.id === saved; });
+    return ok ? saved : DEFAULT_ROUTE;
+  }
+  function openRoute(id, initial) {
+    const rt = state.runtime[id];
+    if (!rt) return;
+    stopPreview(false);
+    if (state.gps.active) stopGps();
+    state.routeId = id;
+    setPref(LS + "route", id);
+    state.rt = rt;
+    state.segMode = normalizeSeg(getPref(LS + "seg", "all"));
+    const rng = getRangeFor(rt, state.segMode);
+    let pos = parseInt(getPref(posKey(id), "0"), 10);
+    if (isNaN(pos) || pos < rng.from || pos > rng.to) pos = rng.from;
+    state.currentIdx = pos;
+    state.popupIdx = null;
+    renderRouteOverlays();
+    syncRouteTabs();
+    syncSegUI();
+    syncSpeedUI();
+    updateTopBar();
+    renderDrive();
+    updateStopStates();
+    if (!$("sheet").classList.contains("collapsed")) renderList();
+    updatePopup();
+    if (state.ready) {
+      const c = rt.coords[pos];
+      const ll = latLngOf(c);
+      if (initial) {
+        state.map.setLevel(3);
+        state.map.setCenter(ll);
+      } else {
+        state.map.panTo(ll);
+      }
+    }
+    syncStatus();
+    requestAnimationFrame(updateSheetH);
+  }
+  function centerOnStop(idx) {
+    if (!state.ready || !state.rt) return;
+    const c = state.rt.coords[idx];
+    if (state.map.getLevel() > 5) state.map.setLevel(4, { animate: true });
+    state.map.panTo(latLngOf(c));
+  }
+  function selectStop(idx, opts) {
+    opts = opts || {};
+    if (!state.ready || !state.rt) return;
+    if (state.preview.playing) stopPreview(false);
+    if (state.gps.active) stopGps();
+    const rt = state.rt, r = rt.route;
+    let rng = currentRange();
+    if (idx < rng.from || idx > rng.to) {
+      state.segMode = "all";
+      setPref(LS + "seg", "all");
+      syncSegUI();
+      rng = currentRange();
+    }
+    state.currentIdx = idx;
+    setPref(posKey(r.id), idx);
+    state.popupIdx = opts.popup ? idx : null;
+    if (opts.popup) state.popupOpenedAt = Date.now();
+    setBusToCurrentStop();
+    updateStopStates();
+    renderDrive();
+    if (!$("sheet").classList.contains("collapsed")) renderList();
+    updatePopup();
+    if (opts.center) centerOnStop(idx);
+    if (opts.collapse) setSheetExpanded(false);
+    syncStatus();
+  }
+  function stepStop(delta) {
+    if (!state.ready || !state.rt) return;
+    const rng = currentRange();
+    if (delta < 0) {
+      if (state.currentIdx > rng.from) selectStop(state.currentIdx - 1, { center: true });
+    } else {
+      if (state.currentIdx < rng.to) selectStop(state.currentIdx + 1, { center: true });
+      else selectStop(rng.from, { center: true });
+    }
+  }
+
+  /* ── 12. 주행 미리보기 ─────────────────────── */
+  function previewRange() {
+    const rt = state.rt;
+    const rng = currentRange();
+    let startArc = 0, endArc = rt.totalLen;
+    if (state.segMode === "up") { startArc = 0; endArc = rt.upLen; }
+    else if (state.segMode === "down") { startArc = rt.upLen; endArc = rt.totalLen; }
+    return { from: rng.from, to: rng.to, startArc: startArc, endArc: endArc };
+  }
+  function setBusAtArc(arc, forceCenter) {
+    const rt = state.rt;
+    const p = pointAtArc(rt.tripPath, rt.tripCum, arc);
+    const ll = new window.kakao.maps.LatLng(p.lat, p.lng);
+    if (state.overlays.bus) state.overlays.bus.setPosition(ll);
+    if (forceCenter || state.preview.follow) state.map.setCenter(ll);
+    return p;
+  }
+  function startPreview() {
+    if (!state.ready || !state.rt) return;
+    if (state.gps.active) stopGps();
+    const rt = state.rt;
+    const pr = previewRange();
+    let startArc = rt.stopArc[state.currentIdx];
+    if (state.currentIdx < pr.from || state.currentIdx >= pr.to || startArc < pr.startArc || startArc >= pr.endArc) {
+      startArc = pr.startArc;
+    }
+    const pv = state.preview;
+    pv.playing = true;
+    pv.follow = true;
+    pv.arc = startArc;
+    pv.lastTs = 0;
+    pv.rangeStart = pr.startArc;
+    pv.rangeEnd = pr.endArc;
+    pv.rate = rt.totalLen / SPEEDS[state.speed].dur;
+    pv.tick = 0;
+    if (startArc === pr.startArc && state.currentIdx !== pr.from) {
+      state.currentIdx = pr.from;
+      setPref(posKey(rt.route.id), pr.from);
+      updateStopStates();
+      renderDrive();
+      if (!$("sheet").classList.contains("collapsed")) renderList();
+    }
+    setBusAtArc(pv.arc, true);
+    syncSimButton();
+    syncStatus();
+    if (pv.raf) cancelAnimationFrame(pv.raf);
+    pv.raf = requestAnimationFrame(previewStep);
+  }
+  function previewStep(ts) {
+    const pv = state.preview;
+    if (!pv.playing) return;
+    if (!pv.lastTs) pv.lastTs = ts;
+    let dt = (ts - pv.lastTs) / 1000;
+    pv.lastTs = ts;
+    if (dt > 0.25) dt = 0.25;
+    pv.arc += pv.rate * dt;
+    const rt = state.rt;
+    if (pv.arc >= pv.rangeEnd) {
+      pv.arc = pv.rangeEnd;
+      const rng = currentRange();
+      if (state.currentIdx !== rng.to) {
+        state.currentIdx = rng.to;
+        setPref(posKey(rt.route.id), rng.to);
+        updateStopStates();
+        renderDrive();
+        if (!$("sheet").classList.contains("collapsed")) renderList();
+      }
+      setBusAtArc(pv.arc, true);
+      stopPreview(false);
+      showToast("주행 미리보기 완료 · " + rt.route.num + "번 구간 끝까지 왔어요");
+      return;
+    }
+    pv.tick++;
+    const p = pointAtArc(rt.tripPath, rt.tripCum, pv.arc);
+    const ll = new window.kakao.maps.LatLng(p.lat, p.lng);
+    if (state.overlays.bus) state.overlays.bus.setPosition(ll);
+    if (pv.follow && (pv.tick % 3 === 0)) state.map.setCenter(ll);
+    const rng = currentRange();
+    let idx = rng.from;
+    for (let i = rng.from; i <= rng.to; i++) {
+      if (rt.stopArc[i] <= pv.arc + 0.5) idx = i; else break;
+    }
+    if (idx !== state.currentIdx) {
+      state.currentIdx = idx;
+      setPref(posKey(rt.route.id), idx);
+      updateStopStates();
+      renderDrive();
+      if (!$("sheet").classList.contains("collapsed")) renderList();
+      syncStatus();
+    }
+    pv.raf = requestAnimationFrame(previewStep);
+  }
+  function stopPreview(placeAtStop) {
+    const pv = state.preview;
+    if (pv.raf) { cancelAnimationFrame(pv.raf); pv.raf = 0; }
+    const was = pv.playing;
+    pv.playing = false;
+    pv.lastTs = 0;
+    syncSimButton();
+    if (placeAtStop && state.rt) setBusToCurrentStop();
+    if (was) syncStatus();
+  }
+  function togglePreview() {
+    if (state.preview.playing) { stopPreview(true); syncStatus(); return; }
+    startPreview();
+  }
+
+  /* ── 13. GPS 내 위치 추적 ─────────────────── */
+  function stopGps() {
+    const g = state.gps;
+    if (g.watchId !== null) {
+      try { navigator.geolocation.clearWatch(g.watchId); } catch (e) {}
+    }
+    g.watchId = null;
+    const was = g.active;
+    g.active = false;
+    g.follow = true;
+    g.gotFix = false;
+    g.text = "";
+    g.warn = false;
+    if (state.overlays.me) {
+      try { state.overlays.me.setMap(null); } catch (e) {}
+      state.overlays.me = null;
+    }
+    syncGpsButton();
+    if (was) syncStatus();
+  }
+  function toggleGps() {
+    if (state.gps.active) { stopGps(); return; }
+    if (!state.ready) return;
+    if (!navigator.geolocation) {
+      setMsg("⚠️ 이 브라우저는 GPS(위치) 기능을 지원하지 않아요", true, 5000);
+      return;
+    }
+    if (!isSecureOrigin()) {
+      setMsg("⚠️ GPS는 HTTPS 주소에서만 작동해요. SETUP.md 4단계로 올린 https:// 주소에서 열어 주세요.", true, 8000);
+      return;
+    }
+    if (state.preview.playing) stopPreview(true);
+    const g = state.gps;
+    g.active = true;
+    g.follow = true;
+    g.gotFix = false;
+    g.lat = null;
+    g.lng = null;
+    g.text = "📍 내 위치를 확인하는 중…";
+    g.warn = false;
+    syncGpsButton();
+    syncStatus();
+    g.watchId = navigator.geolocation.watchPosition(onGpsPos, onGpsErr, {
+      enableHighAccuracy: true,
+      maximumAge: 2000,
+      timeout: 15000
+    });
+  }
+  function onGpsPos(pos) {
+    const g = state.gps;
+    if (!g.active || !state.rt) return;
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    g.lat = lat; g.lng = lng;
+    const ll = new window.kakao.maps.LatLng(lat, lng);
+    if (!state.overlays.me) {
+      const el = document.createElement("div");
+      el.className = "me-dot";
+      state.overlays.me = new window.kakao.maps.CustomOverlay({
+        map: state.map, position: ll, content: el, xAnchor: 0.5, yAnchor: 0.5, zIndex: 18
+      });
+    } else {
+      state.overlays.me.setPosition(ll);
+    }
+    if (!g.gotFix) {
+      g.gotFix = true;
+      if (state.map.getLevel() > 4) state.map.setLevel(4, { animate: true });
+      state.map.setCenter(ll);
+    } else if (g.follow) {
+      state.map.panTo(ll);
+    }
+
+    const rt = state.rt;
+    const n = nearestOnPath(rt.tripPath, rt.tripCum, lat, lng);
+    const rng = currentRange();
+    let bestIdx = rng.from, bestGap = Infinity;
+    for (let i = rng.from; i <= rng.to; i++) {
+      const gap = Math.abs(rt.stopArc[i] - n.arc);
+      if (gap < bestGap) { bestGap = gap; bestIdx = i; }
+    }
+    const c = rt.coords[bestIdx];
+    const dStraight = haversineM(lat, lng, c.lat, c.lng);
+    const nextIdx = bestIdx < rng.to ? bestIdx + 1 : -1;
+    let txt = "📍 GPS 추적 중 · 가까운 정류장: " + rt.route.stops[bestIdx].name + " (약 " + fmtDist(dStraight) + ")";
+    if (nextIdx >= 0) {
+      const along = Math.max(0, rt.stopArc[nextIdx] - n.arc);
+      txt += " · 다음 " + rt.route.stops[nextIdx].name + "까지 " + fmtDist(along);
+    }
+    g.warn = false;
+    if (n.dist > 120) {
+      txt += " · ⚠️ 노선에서 " + fmtDist(n.dist) + " 벗어남";
+      g.warn = true;
+    }
+    g.text = txt;
+    if (bestIdx !== state.currentIdx) {
+      state.currentIdx = bestIdx;
+      setPref(posKey(rt.route.id), bestIdx);
+      setBusToCurrentStop();
+      updateStopStates();
+      renderDrive();
+      if (!$("sheet").classList.contains("collapsed")) renderList();
+    }
+    syncStatus();
+  }
+  function onGpsErr(err) {
+    const g = state.gps;
+    if (!g.active) return;
+    if (err && err.code === 1) {
+      stopGps();
+      setMsg("⚠️ 위치 권한이 꺼져 있어요 · 크롬 주소창 왼쪽 자물쇠(또는 설정) → 위치 → 허용으로 바꿔 주세요.", true, 8000);
+    } else if (err && err.code === 3) {
+      g.text = "📍 위치를 찾는 중이에요… (신호가 약하면 잠시 걸려요)";
+      g.warn = false;
+      syncStatus();
+    } else {
+      g.text = "⚠️ 위치를 확인하지 못했어요 · 실내면 창가로 가거나 잠시 후 다시 시도해 주세요";
+      g.warn = true;
+      syncStatus();
+    }
+  }
+
+  /* ── 14. 지도 조작 ────────────────────────── */
+  function fitRouteView() {
+    if (!state.ready || !state.rt) return;
+    const rt = state.rt;
+    let path = rt.tripPath;
+    if (state.segMode === "up") path = rt.upPath;
+    else if (state.segMode === "down") path = rt.downPath;
+    const bounds = new window.kakao.maps.LatLngBounds();
+    for (let i = 0; i < path.length; i++) {
+      bounds.extend(new window.kakao.maps.LatLng(path[i].lat, path[i].lng));
+    }
+    if (state.preview.playing) state.preview.follow = false;
+    if (state.gps.active) state.gps.follow = false;
+    try {
+      state.map.setBounds(bounds, 54, 22, 210, 22);
+    } catch (e) {
+      state.map.setBounds(bounds);
+    }
+    updateZoomClass();
+    syncStatus();
+  }
+  function recenterAction() {
+    if (!state.ready || !state.rt) return;
+    if (state.preview.playing) {
+      state.preview.follow = true;
+      const p = pointAtArc(state.rt.tripPath, state.rt.tripCum, state.preview.arc);
+      state.map.panTo(new window.kakao.maps.LatLng(p.lat, p.lng));
+      syncStatus();
+      return;
+    }
+    if (state.gps.active && state.gps.lat !== null) {
+      state.gps.follow = true;
+      const ll = new window.kakao.maps.LatLng(state.gps.lat, state.gps.lng);
+      if (state.map.getLevel() > 4) state.map.setLevel(4, { animate: true });
+      state.map.panTo(ll);
+      return;
+    }
+    centerOnStop(state.currentIdx);
+  }
+
+  /* ── 15. 설정 화면 (카카오 키) ────────────── */
+  function showSetup(msg, withClose, prefill) {
+    const scr = $("setupScreen");
+    const err = $("setupError");
+    if (msg) {
+      err.textContent = msg;
+      err.classList.remove("hidden");
+    } else {
+      err.textContent = "";
+      err.classList.add("hidden");
+    }
+    $("setupClose").classList.toggle("hidden", !withClose);
+    let hasSaved = false;
+    try { hasSaved = !!localStorage.getItem(LS_KEY); } catch (e) {}
+    $("setupClear").classList.toggle("hidden", !hasSaved);
+    if (prefill) $("keyInput").value = getKakaoKey() || "";
+    $("fileWarn").classList.toggle("hidden", location.protocol !== "file:");
+    scr.classList.remove("hidden");
+  }
+  function saveKeyFromInput() {
+    const v = ($("keyInput").value || "").trim();
+    const err = $("setupError");
+    if (!v || isPlaceholderKey(v) || /\s/.test(v) || v.length < 20) {
+      err.textContent = "키가 비었거나 형식이 맞지 않아 보여요. 카카오 개발자센터의 JavaScript 키(32자리)를 복사해 붙여넣어 주세요.";
+      err.classList.remove("hidden");
+      $("keyInput").focus();
+      return;
+    }
+    try {
+      localStorage.setItem(LS_KEY, v);
+    } catch (e) {
+      err.textContent = "브라우저 저장소를 쓸 수 없어요. index.html의 KAKAO_JS_KEY에 직접 넣어 주세요 (SETUP.md 참고).";
+      err.classList.remove("hidden");
+      return;
+    }
+    if (state.ready) {
+      // 이미 지도가 열린 상태에서 키를 바꾼 경우: 새 키로 SDK를 다시 불러오기 위해 새로고침
+      location.reload();
+      return;
+    }
+    // 첫 설정: 새로고침 없이 바로 카카오 SDK를 불러와 지도를 연다
+    $("setupScreen").classList.add("hidden");
+    startWithKey(v);
+  }
+  function startWithKey(key) {
+    if (state.loadingKey) return;
+    state.loadingKey = true;
+    loadKakaoSdk(key).then(function () {
+      state.loadingKey = false;
+      $("setupScreen").classList.add("hidden");
+      initMap();
+    }).catch(function (err) {
+      state.loadingKey = false;
+      showSetup((err && err.message ? err.message + " · " : "") + "키·사이트 도메인·카카오맵 활성화 설정을 확인해 주세요 (SETUP.md 참고)", true, true);
+      try { $("keyInput").value = key; } catch (e) {}
+    });
+  }
+
+  /* ── 16. 초기화 ───────────────────────────── */
+  function initMap() {
+    try {
+      const rtId = pickInitialRoute();
+      state.rt = state.runtime[rtId];
+      const rng = getRangeFor(state.rt, normalizeSeg(getPref(LS + "seg", "all")));
+      let pos = parseInt(getPref(posKey(rtId), "0"), 10);
+      if (isNaN(pos) || pos < rng.from || pos > rng.to) pos = rng.from;
+      const c = state.rt.coords[pos];
+      const K = window.kakao.maps;
+      state.map = new K.Map($("map"), {
+        center: new K.LatLng(c.lat, c.lng),
+        level: 3
+      });
+      state.map.setZoomable(true);
+      state.map.setDraggable(true);
+      state.ready = true;
+
+      K.event.addListener(state.map, "dragstart", onUserDragStart);
+      K.event.addListener(state.map, "click", function () {
+        // 정류장 탭 직후 올라온 클릭이 말풍선을 바로 닫지 않도록 아주 짧게 무시
+        if (Date.now() - state.popupOpenedAt < 350) return;
+        if (state.popupIdx !== null) {
+          state.popupIdx = null;
+          updatePopup();
+        }
+      });
+      K.event.addListener(state.map, "zoom_changed", updateZoomClass);
+      updateZoomClass();
+
+      buildRouteTabs();
+      openRoute(rtId, true);
+      updateSheetH();
+    } catch (err) {
+      state.ready = false;
+      showSetup("지도를 그리지 못했어요 · " + (err && err.message ? err.message : "키·도메인·카카오맵 활성화를 확인해 주세요"), true, true);
+    }
+  }
+
+  function bindUi() {
+    buildRouteTabs();
+
+    $("sheetToggle").addEventListener("click", function () {
+      setSheetExpanded($("sheet").classList.contains("collapsed"));
+    });
+    $("prevBtn").addEventListener("click", function () { stepStop(-1); });
+    $("nextBtn").addEventListener("click", function () { stepStop(1); });
+    $("simBtn").addEventListener("click", togglePreview);
+    $("gpsBtn").addEventListener("click", toggleGps);
+
+    document.querySelectorAll(".spd-btn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const sp = b.dataset.speed;
+        if (!SPEEDS[sp]) return;
+        state.speed = sp;
+        setPref(LS + "speed", sp);
+        syncSpeedUI();
+        if (state.preview.playing && state.rt) {
+          state.preview.rate = state.rt.totalLen / SPEEDS[sp].dur;
+        }
+        syncStatus();
+      });
+    });
+
+    document.querySelectorAll("#segRow .chip").forEach(function (ch) {
+      ch.addEventListener("click", function () {
+        if (!state.ready || !state.rt) return;
+        if (state.preview.playing) stopPreview(false);
+        state.segMode = normalizeSeg(ch.dataset.seg);
+        setPref(LS + "seg", state.segMode);
+        syncSegUI();
+        const rng = currentRange();
+        if (state.currentIdx < rng.from || state.currentIdx > rng.to) {
+          state.currentIdx = rng.from;
+          setPref(posKey(state.rt.route.id), rng.from);
+        }
+        state.popupIdx = null;
+        setBusToCurrentStop();
+        updateStopStates();
+        renderDrive();
+        updatePopup();
+        if (!$("sheet").classList.contains("collapsed")) renderList();
+        syncStatus();
+      });
+    });
+
+    $("stopList").addEventListener("click", function (ev) {
+      const row = ev.target.closest ? ev.target.closest(".stop-row") : null;
+      if (!row) return;
+      const i = parseInt(row.dataset.idx, 10);
+      if (!isNaN(i)) selectStop(i, { center: true, collapse: true });
+    });
+
+    $("searchInput").addEventListener("input", renderList);
+    document.querySelectorAll("#filterRow .chip").forEach(function (ch) {
+      ch.addEventListener("click", function () {
+        state.filterMode = ch.dataset.f || "all";
+        document.querySelectorAll("#filterRow .chip").forEach(function (x) {
+          x.classList.toggle("active", x === ch);
+        });
+        renderList();
+      });
+    });
+
+    $("memoInput").addEventListener("focus", function () {
+      if (state.preview.playing) stopPreview(true);
+    });
+    $("memoInput").addEventListener("input", function () {
+      if (!state.rt) return;
+      const v = $("memoInput").value.trim();
+      setPref(noteKey(state.rt.route.id, state.currentIdx), v);
+      $("memoSaved").textContent = v ? "저장됨" : "";
+    });
+    $("memoInput").addEventListener("blur", function () {
+      if (!$("sheet").classList.contains("collapsed")) renderList();
+    });
+
+    $("zoomInBtn").addEventListener("click", function () {
+      if (!state.ready) return;
+      state.map.setLevel(Math.max(1, state.map.getLevel() - 1), { animate: true });
+    });
+    $("zoomOutBtn").addEventListener("click", function () {
+      if (!state.ready) return;
+      state.map.setLevel(Math.min(14, state.map.getLevel() + 1), { animate: true });
+    });
+    $("fitBtn").addEventListener("click", fitRouteView);
+    $("recenterBtn").addEventListener("click", recenterAction);
+
+    $("keySettingBtn").addEventListener("click", function () {
+      showSetup("", state.ready, true);
+    });
+    $("keySaveBtn").addEventListener("click", saveKeyFromInput);
+    $("keyInput").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); saveKeyFromInput(); }
+    });
+    $("setupClose").addEventListener("click", function () {
+      $("setupScreen").classList.add("hidden");
+    });
+    $("setupClear").addEventListener("click", function () {
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      location.reload();
+    });
+
+    window.addEventListener("resize", function () { updateSheetH(); });
+    if (typeof ResizeObserver !== "undefined") {
+      try {
+        const ro = new ResizeObserver(function () { updateSheetH(); });
+        ro.observe($("sheet"));
+      } catch (e) {}
+    }
+  }
+
+  function boot() {
+    ROUTES.forEach(function (r) { state.runtime[r.id] = buildRuntime(r); });
+    const sp = getPref(LS + "speed", "normal");
+    state.speed = SPEEDS[sp] ? sp : "normal";
+    bindUi();
+
+    const key = getKakaoKey();
+    if (!key) {
+      showSetup("", false, false);
+      return;
+    }
+    startWithKey(key);
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

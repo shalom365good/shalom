@@ -1,0 +1,12 @@
+{
+  "name": "버스 초보 노선 내비",
+  "short_name": "노선내비",
+  "description": "버스 기사님을 위한 카카오맵 노선·정류장 안내 (주행 미리보기, GPS 추적, 정류장 메모)",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0099B8"
+}
