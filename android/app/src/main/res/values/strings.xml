@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">버스 초보 노선 내비</string>
+    <string name="error_title">연결할 수 없습니다</string>
+    <string name="error_message">인터넷 연결을 확인한 뒤 다시 시도해 주세요.\nWi-Fi 또는 모바일 데이터가 켜져 있는지 봐 주세요.</string>
+    <string name="retry">다시 시도</string>
+    <string name="back_exit_hint">한 번 더 누르면 앱이 종료됩니다</string>
+    <string name="location_denied">위치 권한을 허용해야 GPS 버스 아이콘이 움직입니다</string>
+    <string name="no_app_to_open">이 링크를 열 수 있는 앱이 없습니다</string>
+</resources>
