@@ -599,9 +599,9 @@ body:not(.route-active) #statusChip { display: none !important; }
   <div id="floatBar" role="group" aria-label="주행 미리보기와 GPS">
     <button id="simBtn" class="fb-btn primary" type="button">▶ 미리보기</button>
     <div class="speed-seg" role="group" aria-label="미리보기 속도">
-      <button class="spd-btn" type="button" data-speed="slow">느림</button>
-      <button class="spd-btn on" type="button" data-speed="normal">보통</button>
-      <button class="spd-btn" type="button" data-speed="fast">빠름</button>
+      <button class="spd-btn" type="button" data-speed="slow" title="느림 (약 25km/h)" aria-label="느림 (약 25km/h)">느림</button>
+      <button class="spd-btn on" type="button" data-speed="normal" title="보통 (약 45km/h)" aria-label="보통 (약 45km/h)">보통</button>
+      <button class="spd-btn" type="button" data-speed="fast" title="빠름 (약 80km/h)" aria-label="빠름 (약 80km/h)">빠름</button>
     </div>
     <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false" aria-label="GPS 내 위치">📍 GPS</button>
     <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (GPS 주행 중)">🔇 소리</button>
@@ -737,10 +737,15 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   const LS_ROUTES = LS + "routes";
   const LS_ROUTE = LS + "route";
   const SPEEDS = {
-    slow: { label: "느림", dur: 110 },
-    normal: { label: "보통", dur: 65 },
-    fast: { label: "빠름", dur: 35 }
+    slow: { label: "느림", kmh: 25 },
+    normal: { label: "보통", kmh: 45 },
+    fast: { label: "빠름", kmh: 80 }
   };
+  // 실제 도로 속도(km/h)를 미리보기 이동 속도(m/s)로 환산. 경로 누적 거리(cum)가 미터 단위라 그대로 m/s로 쓴다.
+  function speedMps(sp) {
+    const s = SPEEDS[sp] || SPEEDS.normal;
+    return s.kmh * 1000 / 3600;
+  }
   const OFF_ROUTE_M = 150;      // 이보다 멀어지면 "노선에서 벗어남"
   const SEARCH_LIMIT = 30;      // 검색 결과 최대 표시 개수
 
@@ -1330,7 +1335,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       warn = !!state.gps.warn;
     } else if (state.preview.playing && state.rt) {
       const r = state.rt.route;
-      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + " · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
+      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + "(" + SPEEDS[state.speed].kmh + "km/h) · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
       if (!state.preview.follow) text += " · 🎯 내 위치로 누르면 다시 따라가요";
     } else if (state.msg && Date.now() < state.msgUntil) {
       text = state.msg;
@@ -2207,7 +2212,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     pv.lastTs = 0;
     pv.rangeStart = pr.startArc;
     pv.rangeEnd = pr.endArc;
-    pv.rate = (pr.endArc - pr.startArc) / SPEEDS[state.speed].dur;
+    pv.rate = speedMps(state.speed);
     pv.tick = 0;
     pv.lastBanner = 0;
     if (startArc === pr.startArc && state.currentIdx !== pr.from) {
@@ -2621,7 +2626,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
         setPref(LS + "speed", sp);
         syncSpeedUI();
         if (state.preview.playing && state.rt) {
-          state.preview.rate = (state.preview.rangeEnd - state.preview.rangeStart) / SPEEDS[sp].dur;
+          state.preview.rate = speedMps(sp);
         }
         syncStatus();
       });
