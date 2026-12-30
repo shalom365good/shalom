@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         // 파일 선택(input type=file)으로 고른 사진은 content:// URI라서 WebView가 읽을 수 있어야 한다.
         settings.setAllowContentAccess(true);
+        // 보이스팩 MP3·TTS 안내를 손가락 터치 없이도 바로 재생할 수 있게 한다.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         // userAgentString 은 기본값을 그대로 둔다 (불필요한 접미사로 카카오맵 SDK가 막히지 않도록).
 
@@ -213,14 +215,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void speak(final String text) {
+            speakWith(text, 1.0, 1.05);
+        }
+
+        /** 높낮이(pitch 0.5~2.0)·말 속도(rate 0.5~2.0)까지 받아 휴대폰 한국어 TTS로 읽는다. */
+        @JavascriptInterface
+        public void speakWith(final String text, final double pitch, final double rate) {
             if (text == null || text.trim().isEmpty()) {
                 return;
             }
+            final float p = clampVoice(pitch, 1.0f);
+            final float r = clampVoice(rate, 1.05f);
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     if (tts != null && ttsReady) {
                         try {
+                            tts.setPitch(p);
+                            tts.setSpeechRate(r);
                             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "busnavi-" + SystemClock.uptimeMillis());
                         } catch (Exception e) { }
                     }
@@ -239,6 +251,14 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private static float clampVoice(double v, float fallback) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) return fallback;
+        float f = (float) v;
+        if (f < 0.5f) f = 0.5f;
+        if (f > 2.0f) f = 2.0f;
+        return f;
     }
 
     @Override
