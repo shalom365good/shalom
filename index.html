@@ -1962,7 +1962,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
           renderSearchResults();
           return;
         }
-        state.search.candidates = Array.isArray(j.candidates) ? j.candidates : [];
+        // 서울 API에는 경기 노선도 함께 들어와서(유형 '경기') 경기버스정보 결과와 겹친다 → 경기 결과로 통일
+        state.search.candidates = Array.isArray(j.candidates) ? j.candidates.filter(function (c) {
+          return !(c.source === "seoul" && c.kind === "경기");
+        }) : [];
         state.search.errors = Array.isArray(j.errors) ? j.errors : [];
         if (state.search.errors.length) {
           setSearchMsg("일부 지역 응답이 지연됐어요. 잠시 후 다시 눌러 주세요.", true);
