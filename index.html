@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>버스 초보 노선 내비</title>
-<meta name="description" content="버스 기사님을 위한 카카오맵 노선·정류장 안내 — 주행 미리보기, GPS 추적, 정류장 메모">
+<meta name="description" content="버스 기사님을 위한 카카오맵 노선·정류장 안내 — 버스 번호 검색, 주행 미리보기, GPS 버스 아이콘, 회전·정류장 안내">
 <meta name="theme-color" content="#0099B8">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -46,7 +46,7 @@ input, textarea { font-family: inherit; }
 #app { position: fixed; inset: 0; overflow: hidden; }
 #map { position: absolute; inset: 0; z-index: 0; isolation: isolate; background: #DDE6EE; }
 
-/* ── Top bar ─────────────────────────────── */
+/* ── 상단 바 ─────────────────────────────── */
 #topBar {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 10px);
@@ -83,7 +83,38 @@ input, textarea { font-family: inherit; }
 .lg-line.down { border-top: 3px dashed var(--down); }
 .lg-turn { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--turn); border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--turn); }
 
-/* ── Map controls ────────────────────────── */
+/* ── 내비 배너 (주행 중 상단 안내) ─────────── */
+#navBanner {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 10px; right: 62px;
+  z-index: 16;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(17,24,39,.94);
+  color: #fff;
+  border-radius: 18px;
+  padding: 10px 12px;
+  box-shadow: 0 6px 20px rgba(15,23,42,.35);
+}
+.nb-arrow {
+  flex: 0 0 50px; width: 50px; height: 50px;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 800; line-height: 1;
+  background: #0099B8;
+}
+.nb-arrow.tone-turn { background: #D97706; }
+.nb-arrow.tone-curve { background: #EA580C; }
+.nb-arrow.tone-uturn { background: #DC2626; }
+.nb-arrow.tone-straight { background: #0099B8; }
+.nb-main { flex: 1; min-width: 0; }
+.nb-dist { font-size: 17px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
+.nb-detail { font-size: 11.5px; font-weight: 600; color: #CBD5E1; margin-left: 6px; }
+.nb-next { font-size: 12.5px; font-weight: 600; color: #E5E7EB; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-stops { font-size: 11.5px; font-weight: 600; color: #9CA3AF; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-off { margin-top: 4px; font-size: 12px; font-weight: 800; color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 지도 조작 버튼 ───────────────────────── */
 #mapCtrl {
   position: absolute;
   right: 10px;
@@ -101,8 +132,9 @@ input, textarea { font-family: inherit; }
   display: flex; align-items: center; justify-content: center;
 }
 #mapCtrl button:active { transform: scale(.95); }
+#mapCtrl button.need { background: #2563EB; color: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.28), 0 2px 8px rgba(15,23,42,.16); }
 
-/* ── Status chip ─────────────────────────── */
+/* ── 상태 칩 ─────────────────────────────── */
 #statusChip {
   position: absolute;
   left: 12px; right: 12px;
@@ -121,47 +153,50 @@ input, textarea { font-family: inherit; }
 }
 #statusChip.warn { background: #B45309; }
 
-/* ── Floating preview / GPS bar ──────────── */
+/* ── 플로팅 바: 미리보기 · 속도 · GPS · 소리 ── */
 #floatBar {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(var(--sheetH) + 12px);
   z-index: 14;
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  flex-wrap: wrap;
+  padding: 5px;
   background: rgba(255,255,255,.97);
   border-radius: 18px;
   box-shadow: 0 4px 18px rgba(15,23,42,.20);
   white-space: nowrap;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 14px);
+  width: max-content;
 }
 .fb-btn {
-  height: 38px; padding: 0 12px;
+  height: 38px; padding: 0 9px;
   border-radius: 12px; border: 0;
   background: var(--fill); color: var(--ink);
-  font-size: 13px; font-weight: 700;
+  font-size: 12px; font-weight: 700;
   cursor: pointer;
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 3px;
 }
 .fb-btn:active { transform: scale(.97); }
 .fb-btn.primary { background: var(--up); color: #fff; }
 .fb-btn.primary.playing { background: #DC2626; }
 .fb-btn.gps.active { background: #2563EB; color: #fff; }
+.fb-btn.tts.on { background: #0F766E; color: #fff; }
 .speed-seg { display: inline-flex; background: var(--fill); border-radius: 12px; padding: 3px; }
 .speed-seg .spd-btn {
-  border: 0; background: transparent; height: 32px; padding: 0 9px;
-  font-size: 12px; font-weight: 700; color: var(--muted);
+  border: 0; background: transparent; height: 32px; padding: 0 7px;
+  font-size: 11px; font-weight: 700; color: var(--muted);
   border-radius: 9px; cursor: pointer;
 }
 .speed-seg .spd-btn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(15,23,42,.16); }
 @media (max-width: 350px) {
-  #floatBar { gap: 4px; padding: 5px; }
-  .fb-btn { padding: 0 9px; font-size: 12px; }
-  .speed-seg .spd-btn { padding: 0 7px; }
+  #floatBar { gap: 4px; padding: 4px; }
+  .fb-btn { padding: 0 7px; font-size: 11.5px; }
+  .speed-seg .spd-btn { padding: 0 5px; }
 }
 
-/* ── Bottom sheet ────────────────────────── */
+/* ── 하단 시트 ───────────────────────────── */
 #sheet {
   position: absolute; left: 0; right: 0; bottom: 0;
   z-index: 20;
@@ -180,13 +215,15 @@ input, textarea { font-family: inherit; }
 }
 .sheet-grip span { display: block; width: 40px; height: 4px; border-radius: 99px; background: #D1D5DB; }
 .sheet-peek { padding: 0 14px 10px; flex: 0 0 auto; }
-.route-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
-.route-tab {
-  flex: 1; height: 34px; border-radius: 11px;
-  border: 1.5px solid var(--line); background: #fff; color: #374151;
-  font-size: 13px; font-weight: 800; cursor: pointer;
-}
-.route-tab.active { border-color: var(--up); background: rgba(0,153,184,.09); color: var(--up-dark); }
+.route-tabs { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 1px; -webkit-overflow-scrolling: touch; }
+.route-tabs::-webkit-scrollbar { display: none; }
+.route-chip-wrap { flex: 0 0 auto; display: inline-flex; align-items: center; border: 1.5px solid var(--line); border-radius: 11px; background: #fff; }
+.route-chip-wrap.active { border-color: var(--up); background: rgba(0,153,184,.09); }
+.route-tab { flex: 0 0 auto; height: 34px; padding: 0 8px 0 11px; border: 0; border-radius: 11px; background: transparent; color: #374151; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.route-chip-wrap.active .route-tab { color: var(--up-dark); }
+.route-tab-del { flex: 0 0 auto; width: 28px; height: 34px; border: 0; background: transparent; color: var(--faint); font-size: 15px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0 4px 0 0; }
+.route-tab-del:active { color: #DC2626; }
+.route-tab.add { border: 1.5px dashed var(--up); color: var(--up-dark); background: #fff; padding: 0 12px; }
 .now-row { display: flex; align-items: center; gap: 10px; }
 .now-main { flex: 1; min-width: 0; }
 .now-line { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
@@ -195,14 +232,8 @@ input, textarea { font-family: inherit; }
 .b-turn { background: rgba(217,119,6,.14); color: #B45309; }
 .b-down { background: rgba(5,150,105,.12); color: var(--down-dark); }
 .step { font-size: 11px; color: var(--muted); font-weight: 600; }
-.cur-name {
-  font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.next-line {
-  font-size: 13px; color: var(--muted); margin-top: 2px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+.cur-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-line { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .next-line strong { color: var(--ink); font-weight: 700; }
 .nav-btns { display: flex; gap: 6px; flex: 0 0 auto; }
 .nav-btns button {
@@ -285,10 +316,11 @@ input, textarea { font-family: inherit; }
 
 .foot-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: #4B5563; line-height: 1.5; }
 .foot-note p { margin: 0 0 4px; }
+.foot-note p.nav-note { color: #92400E; font-weight: 600; }
 .foot-note .quiet { color: var(--faint); font-size: 11px; }
 .link-btn { border: 0; background: transparent; color: var(--up-dark); font-size: 12px; font-weight: 700; text-decoration: underline; padding: 4px 0; cursor: pointer; }
 
-/* ── KakaoMap overlays ───────────────────── */
+/* ── 카카오맵 오버레이 ───────────────────── */
 .stop-mark { width: 0; height: 0; position: relative; }
 .stop-dot {
   position: absolute; left: 0; top: 0;
@@ -338,33 +370,34 @@ body.zoom-detail .stop-lbl { display: block; }
 .stop-mark.cur.turn .stop-dot { background: var(--turn); box-shadow: 0 0 0 2px #0F172A, 0 2px 6px rgba(15,23,42,.5); }
 .stop-mark.cur.turn .stop-dot::after { display: none; }
 
+/* ── 버스 아이콘 마커 하나(내 위치 겸 주행 위치) ── */
 .bus-pin {
-  width: 34px; height: 34px;
+  width: 38px; height: 38px;
   border-radius: 50%;
   background: #0F172A;
   border: 2.5px solid #fff;
-  box-shadow: 0 2px 8px rgba(15,23,42,.5);
+  box-shadow: 0 2px 10px rgba(15,23,42,.5);
   display: flex; align-items: center; justify-content: center;
-  font-size: 17px; line-height: 1;
-  pointer-events: none;
-}
-.me-dot {
-  width: 18px; height: 18px; border-radius: 50%;
-  background: #2563EB;
-  border: 3px solid #fff;
-  box-shadow: 0 0 0 2px rgba(37,99,235,.35), 0 2px 6px rgba(15,23,42,.4);
   position: relative;
   pointer-events: none;
+  transform: rotate(var(--hdg, 0deg));
+  transition: transform .25s linear;
 }
-.me-dot::before {
-  content: ""; position: absolute; inset: -12px; border-radius: 50%;
-  background: rgba(37,99,235,.20);
-  animation: mePulse 1.8s ease-out infinite;
+.bus-pin.gps {
+  background: #1D4ED8;
+  box-shadow: 0 0 0 7px rgba(37,99,235,.20), 0 2px 10px rgba(15,23,42,.45);
 }
-@keyframes mePulse {
-  0% { transform: scale(.5); opacity: .9; }
-  100% { transform: scale(1.35); opacity: 0; }
+.bus-pin .bus-head {
+  display: none;
+  position: absolute; top: -11px; left: 50%; margin-left: -6px;
+  width: 0; height: 0;
+  border-left: 6px solid transparent; border-right: 6px solid transparent;
+  border-bottom: 9px solid #1D4ED8;
+  filter: drop-shadow(0 1px 1px rgba(15,23,42,.45));
 }
+.bus-pin.gps .bus-head { display: block; border-bottom-color: #1D4ED8; }
+.bus-pin.sim .bus-head { display: block; border-bottom-color: #0F172A; }
+.bus-ic { font-size: 18px; line-height: 1; transform: rotate(calc(-1 * var(--hdg, 0deg))); }
 
 .stop-popup {
   min-width: 190px; max-width: 250px;
@@ -398,7 +431,80 @@ body.zoom-detail .stop-lbl { display: block; }
   font-size: 12px; font-weight: 800; cursor: pointer;
 }
 
-/* ── Setup screen ────────────────────────── */
+/* ── 깨끗한 초기화면 + 버스 번호 검색 ──────── */
+#homeScreen {
+  position: fixed; inset: 0; z-index: 60;
+  background: linear-gradient(165deg, #E6F5F8 0%, #F7FAFC 42%, #EDF3F7 100%);
+  display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 10px);
+  overflow: hidden;
+}
+.home-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.home-brand { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 6px; }
+#homeCloseBtn { margin-left: auto; height: 34px; padding: 0 12px; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; font-size: 12.5px; font-weight: 700; color: #374151; cursor: pointer; }
+.search-row { display: flex; gap: 8px; }
+#routeNoInput {
+  flex: 1; min-width: 0; height: 54px;
+  border: 2px solid var(--up); border-radius: 16px;
+  padding: 0 16px; font-size: 18px; font-weight: 700; outline: none;
+  background: #fff; box-shadow: 0 4px 14px rgba(0,153,184,.12);
+  -webkit-appearance: none; appearance: none;
+}
+#routeNoInput:focus { border-color: var(--up-dark); }
+#routeSearchBtn {
+  flex: 0 0 auto; height: 54px; padding: 0 20px;
+  border: 0; border-radius: 16px;
+  background: var(--up); color: #fff;
+  font-size: 16px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,153,184,.25);
+}
+#routeSearchBtn:disabled { opacity: .6; }
+.search-msg { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #FFFBEB; color: #92400E; font-size: 13px; font-weight: 600; line-height: 1.45; }
+.search-msg.err { background: #FEF2F2; color: #B91C1C; }
+.retry-btn { margin-top: 8px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--up); background: #fff; color: var(--up-dark); font-size: 13px; font-weight: 800; cursor: pointer; }
+.home-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 12px; -webkit-overflow-scrolling: touch; }
+.search-results { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.cand-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; cursor: pointer; color: var(--ink);
+  box-shadow: 0 1px 4px rgba(15,23,42,.05);
+}
+.cand-row:active { background: var(--fill); }
+.cand-row.loading { opacity: .7; }
+.cand-row.saved { border-color: rgba(0,153,184,.45); }
+.cand-badge { flex: 0 0 auto; min-width: 58px; text-align: center; padding: 4px 8px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 800; }
+.cand-badge.src-seoul { background: #1D4ED8; }
+.cand-badge.src-gbis { background: #0E7490; }
+.cand-badge.src-tago { background: #374151; }
+.cand-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cand-region { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cand-dir { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cand-side { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: var(--up-dark); }
+.search-more { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 4px; line-height: 1.45; }
+.home-sec-title { font-size: 13px; font-weight: 800; color: #374151; margin: 2px 2px 8px; }
+.home-chips { display: flex; flex-direction: column; gap: 8px; }
+.home-chip-row { display: flex; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 8px 8px 12px; }
+.home-chip-row.active { border-color: var(--up); }
+.home-chip-main { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; cursor: pointer; padding: 2px 0; color: var(--ink); display: flex; flex-direction: column; }
+.home-chip-num { font-size: 16px; font-weight: 800; }
+.home-chip-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty-card { margin-top: 6px; background: #fff; border-radius: 18px; padding: 26px 18px; text-align: center; box-shadow: 0 2px 12px rgba(15,23,42,.06); border: 1px dashed #CBD5E1; }
+.empty-ico { font-size: 30px; margin-bottom: 8px; }
+.empty-card p { margin: 0 0 6px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.empty-card p.quiet { font-size: 12px; font-weight: 500; color: var(--muted); margin: 0; }
+.home-foot { padding-top: 6px; text-align: center; }
+
+/* 노선이 선택되지 않았을 때는 노선 화면 요소를 숨긴다 */
+body:not(.route-active) #topBar,
+body:not(.route-active) #mapCtrl,
+body:not(.route-active) #floatBar,
+body:not(.route-active) #sheet,
+body:not(.route-active) #navBanner,
+body:not(.route-active) #statusChip { display: none !important; }
+
+/* ── 설정 화면 (카카오 키) ────────────────── */
 #setupScreen {
   position: fixed; inset: 0; z-index: 100;
   background: linear-gradient(160deg, #E6F5F8 0%, #F7FAFC 45%, #EAF3F1 100%);
@@ -436,15 +542,15 @@ body.zoom-detail .stop-lbl { display: block; }
 .setup-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .text-btn { border: 0; background: transparent; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 0; }
 
-/* ── Toast ───────────────────────────────── */
+/* ── 토스트 ──────────────────────────────── */
 #toast {
   position: absolute;
-  left: 50%; top: calc(env(safe-area-inset-top) + 88px);
+  left: 50%; top: calc(env(safe-area-inset-top) + 112px);
   transform: translateX(-50%);
   background: rgba(17,24,39,.92);
   color: #fff; font-size: 12.5px; font-weight: 600;
   padding: 8px 14px; border-radius: 999px;
-  z-index: 30;
+  z-index: 80;
   white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
   pointer-events: none;
   opacity: 0; transition: opacity .2s;
@@ -471,11 +577,21 @@ body.zoom-detail .stop-lbl { display: block; }
     </div>
   </header>
 
+  <div id="navBanner" class="hidden" role="status" aria-live="polite">
+    <div class="nb-arrow tone-straight" id="nbArrow">⬆</div>
+    <div class="nb-main">
+      <div class="nb-dist"><span id="nbMain">직진</span><span class="nb-detail" id="nbDetail"></span></div>
+      <div class="nb-next" id="nbNextStop"></div>
+      <div class="nb-stops" id="nbRemain"></div>
+      <div class="nb-off hidden" id="nbOff"></div>
+    </div>
+  </div>
+
   <div id="mapCtrl" role="group" aria-label="지도 조작">
     <button id="zoomInBtn" type="button" aria-label="확대">+</button>
     <button id="zoomOutBtn" type="button" aria-label="축소">−</button>
     <button id="fitBtn" type="button" aria-label="노선 전체 보기" title="노선 전체 보기">⤢</button>
-    <button id="recenterBtn" type="button" aria-label="현재 정류장으로 이동" title="현재 정류장으로 이동">🎯</button>
+    <button id="recenterBtn" type="button" aria-label="내 위치로 (따라가기)" title="내 위치로 (따라가기)">🎯</button>
   </div>
 
   <div id="statusChip" class="hidden" role="status" aria-live="polite"></div>
@@ -487,7 +603,8 @@ body.zoom-detail .stop-lbl { display: block; }
       <button class="spd-btn on" type="button" data-speed="normal">보통</button>
       <button class="spd-btn" type="button" data-speed="fast">빠름</button>
     </div>
-    <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false">📍 GPS</button>
+    <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false" aria-label="GPS 내 위치">📍 GPS</button>
+    <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (GPS 주행 중)">🔇 소리</button>
   </div>
 
   <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
@@ -495,7 +612,7 @@ body.zoom-detail .stop-lbl { display: block; }
       <span></span>
     </button>
     <div class="sheet-peek">
-      <div class="route-tabs" id="routeTabs" role="tablist" aria-label="노선 선택"></div>
+      <div class="route-tabs" id="routeTabs" role="tablist" aria-label="내 노선"></div>
       <div class="now-row">
         <div class="now-main">
           <div class="now-line">
@@ -538,13 +655,42 @@ body.zoom-detail .stop-lbl { display: block; }
       <div class="stop-list" id="stopList"></div>
       <div class="foot-note">
         <p>실제 운행 중에는 출발 전·정차 중에만 조작해 주세요.</p>
-        <p class="quiet">지도 © Kakao · 노선형상: 경기도 버스정보 공식 노선형상(7·166-1) · 서울특별시 공식 노선경로(201) · 정류장: 경기도 버스정보·서울특별시 공식 정류소 정보 · 참고용이며, 실제 운행은 회사 배차 지침과 도로 표지판을 따르세요.</p>
+        <p class="nav-note">회전 안내는 공식 노선형상 기반 근사 안내입니다. 실제 운전 시 도로 표지·신호를 우선하세요.</p>
+        <p class="quiet">지도 © Kakao · 노선·정류장: 경기도 버스정보·서울특별시·국토교통부(TAGO) 공식 정보 · 참고용이며, 실제 운행은 회사 배차 지침과 도로 표지를 따르세요.</p>
         <button id="keySettingBtn" class="link-btn" type="button">카카오 키 설정</button>
       </div>
     </div>
   </section>
 
   <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div id="homeScreen">
+  <div class="home-head">
+    <div class="home-brand"><span aria-hidden="true">🚌</span>버스 초보 노선 내비</div>
+    <button id="homeCloseBtn" type="button" class="hidden">← 노선으로</button>
+  </div>
+  <div class="search-row">
+    <input id="routeNoInput" type="text" inputmode="text" placeholder="버스 번호 검색: 예) 201, 166-1" autocomplete="off" spellcheck="false" aria-label="버스 번호 검색">
+    <button id="routeSearchBtn" type="button">검색</button>
+  </div>
+  <div id="searchMsg" class="search-msg hidden" role="status"></div>
+  <button id="searchRetryBtn" type="button" class="retry-btn hidden">다시 검색</button>
+  <div class="home-scroll">
+    <div id="searchResults" class="search-results"></div>
+    <div id="homeRoutesBlock">
+      <div class="home-sec-title">내 노선</div>
+      <div id="homeChips" class="home-chips"></div>
+      <div id="emptyCard" class="empty-card">
+        <div class="empty-ico" aria-hidden="true">🚏</div>
+        <p>버스 번호를 검색해 노선을 추가하면 여기에 내 노선 버튼이 생겨요</p>
+        <p class="quiet">현재 서울·경기 노선 지원 · 전국 확대 준비 중</p>
+      </div>
+    </div>
+  </div>
+  <div class="home-foot">
+    <button id="homeKeyBtn" class="link-btn" type="button">카카오 키 설정</button>
+  </div>
 </div>
 
 <div id="setupScreen" class="hidden">
@@ -575,10 +721,10 @@ body.zoom-detail .stop-lbl { display: block; }
 <script>
 // 카카오맵 JavaScript SDK: https://dapi.kakao.com/v2/maps/sdk.js?appkey=YOUR_KAKAO_JS_KEY&libraries=services
 // (실제 요청 주소는 아래 loadKakaoSdk()에서 appkey=키 &libraries=services&autoload=false 로 만듭니다)
-const ROUTES = [{"id":"7","num":"7","kind":"마을 (경기·구리)","from":"구리수택차고지","turn":"구리역.롯데백화점","turnIdx":22,"first":"05:50","last":"22:20","interval":"25~50분 (1대 휴업 시 40~80분 유의)","operator":"경기여객 031-558-4255","stops":[{"n":1,"name":"구리수택차고지","id":"22164","lat":37.593667,"lng":127.156367},{"n":2,"name":"수택고교.SK신일.우남아파트","id":"22162","lat":37.593883,"lng":127.153683},{"n":3,"name":"리버프라임토평(마을)","id":"22157","lat":37.594283,"lng":127.151767},{"n":4,"name":"태영데시앙","id":"22154","lat":37.593583,"lng":127.1504},{"n":5,"name":"구리여중고.청소년문화의집","id":"22150","lat":37.591733,"lng":127.149733},{"n":6,"name":"동명빌라","id":"22148","lat":37.5889,"lng":127.148683},{"n":7,"name":"벌말삼거리.상록아파트","id":"22142","lat":37.586783,"lng":127.147933},{"n":8,"name":"삼성.e편한세상아파트","id":"22125","lat":37.587233,"lng":127.144017},{"n":9,"name":"토평중고교.토평마을상록아파트","id":"22189","lat":37.589467,"lng":127.145283},{"n":10,"name":"럭키아파트.부양초","id":"22047","lat":37.590267,"lng":127.14365},{"n":11,"name":"구리중고교","id":"22201","lat":37.5891,"lng":127.141817},{"n":12,"name":"장자호수공원역5번출구.한성3차.구리고교","id":"22086","lat":37.58785,"lng":127.13915},{"n":13,"name":"장자호수공원역4번출구.LG원앙.한성아파트","id":"22074","lat":37.588867,"lng":127.13805},{"n":14,"name":"대림한숲아파트","id":"22077","lat":37.5906,"lng":127.138033},{"n":15,"name":"일성아파트","id":"22175","lat":37.5943,"lng":127.137567},{"n":16,"name":"구리시체육관.동방아파트","id":"22342","lat":37.5962,"lng":127.1371},{"n":17,"name":"세무서사거리.수택센트럴파크아파트","id":"22173","lat":37.597233,"lng":127.137933},{"n":18,"name":"구리시장입구","id":"22174","lat":37.597317,"lng":127.1409},{"n":19,"name":"새마을금고.구리시장입구","id":"22117","lat":37.599083,"lng":127.1427},{"n":20,"name":"남양저축은행","id":"22213","lat":37.600117,"lng":127.14195},{"n":21,"name":"구리역7번출구.환승센터1번승강장","id":"22338","lat":37.6027,"lng":127.140817},{"n":22,"name":"인창119안전센터.광역면접교섭센터","id":"22208","lat":37.604183,"lng":127.141333},{"n":23,"name":"구리역.롯데백화점","id":"22210","lat":37.603033,"lng":127.142633},{"n":24,"name":"남양저축은행","id":"22212","lat":37.599983,"lng":127.141733},{"n":25,"name":"새마을금고.구리시장입구","id":"22118","lat":37.598383,"lng":127.1429},{"n":26,"name":"구리시장입구","id":"22181","lat":37.5975,"lng":127.140883},{"n":27,"name":"세무서사거리.수택센트럴파크아파트","id":"22180","lat":37.597433,"lng":127.138267},{"n":28,"name":"구리시체육관.동방아파트","id":"22172","lat":37.595817,"lng":127.137017},{"n":29,"name":"한성1차아파트","id":"22169","lat":37.593733,"lng":127.137517},{"n":30,"name":"대림.하나아파트","id":"22075","lat":37.590817,"lng":127.1378},{"n":31,"name":"장자호수공원역3번출구.구리.한양아파트","id":"22076","lat":37.5888,"lng":127.137817},{"n":32,"name":"장자호수공원역6번출구","id":"22085","lat":37.587533,"lng":127.139183},{"n":33,"name":"구리중고교","id":"22250","lat":37.588833,"lng":127.1418},{"n":34,"name":"토평중고교후문","id":"22036","lat":37.59035,"lng":127.1441},{"n":35,"name":"토평중고교.토평마을상록아파트","id":"22188","lat":37.589333,"lng":127.14475},{"n":36,"name":"삼성.e편한세상아파트","id":"22122","lat":37.586933,"lng":127.143717},{"n":37,"name":"벌말삼거리.상록아파트","id":"22143","lat":37.586883,"lng":127.148267},{"n":38,"name":"동명빌라","id":"22149","lat":37.588983,"lng":127.14905},{"n":39,"name":"구리여중고.청소년문화의집.성광교회","id":"22156","lat":37.592517,"lng":127.150317},{"n":40,"name":"수택고교입구(마을)","id":"22332","lat":37.5939,"lng":127.152433},{"n":41,"name":"수택고교.SK신일.우남아파트","id":"22163","lat":37.593517,"lng":127.1542},{"n":42,"name":"구리수택차고지맞은편","id":"22340","lat":37.59335,"lng":127.157167},{"n":43,"name":"환경관리사업소.구리시곤충생태관","id":"22167","lat":37.593267,"lng":127.1597},{"n":44,"name":"적환장","id":"22237","lat":37.593583,"lng":127.16055},{"n":45,"name":"구리수택차고지","id":"22165","lat":37.593567,"lng":127.15655}]},{"id":"201","num":"201","kind":"간선 (서울)","from":"구리수택차고지","turn":"서울역버스환승센터","turnIdx":58,"first":"04:00","last":"00:00","interval":"약 15분","stops":[{"n":1,"name":"구리수택차고지","id":"39080","lat":37.593617,"lng":127.156394},{"n":2,"name":"수택고교.SK신일.우남아파트","id":"39051","lat":37.593843,"lng":127.153699},{"n":3,"name":"태영데시앙","id":"39053","lat":37.593543,"lng":127.150416},{"n":4,"name":"구리여중고.청소년문화의집","id":"39066","lat":37.591721,"lng":127.149795},{"n":5,"name":"동명빌라","id":"39083","lat":37.588882,"lng":127.148745},{"n":6,"name":"벌말삼거리.상록아파트","id":"39081","lat":37.58674,"lng":127.147942},{"n":7,"name":"삼성.e편한세상아파트","id":"39086","lat":37.587193,"lng":127.144032},{"n":8,"name":"한일아파트","id":"39082","lat":37.587576,"lng":127.141498},{"n":9,"name":"장자호수공원역5번출구.한성3차.구리고교","id":"39056","lat":37.587809,"lng":127.139165},{"n":10,"name":"장자호수공원역4번출구.LG원앙.한성아파트","id":"39057","lat":37.588826,"lng":127.138064},{"n":11,"name":"대림한숲아파트","id":"39063","lat":37.590583,"lng":127.138083},{"n":12,"name":"행정복지센터.새마을금고","id":"39077","lat":37.592043,"lng":127.140115},{"n":13,"name":"럭키아파트","id":"39059","lat":37.591543,"lng":127.143282},{"n":14,"name":"밀알마트.구리사회복지관.신토평먹자거리","id":"39074","lat":37.591076,"lng":127.146232},{"n":15,"name":"청소년문화의집.우림아파트","id":"39058","lat":37.590693,"lng":127.148532},{"n":16,"name":"구리여중고.청소년문화의집.성광교회","id":"39064","lat":37.592499,"lng":127.150379},{"n":17,"name":"검배사거리","id":"39046","lat":37.594577,"lng":127.149866},{"n":18,"name":"신정형외과의원","id":"39071","lat":37.594836,"lng":127.148849},{"n":19,"name":"수택1동행정복지센터.축산농협구리지점","id":"39040","lat":37.595593,"lng":127.147132},{"n":20,"name":"남양시장.하이스트빌","id":"39048","lat":37.596989,"lng":127.145099},{"n":21,"name":"새마을금고.구리시장입구","id":"39049","lat":37.599062,"lng":127.142756},{"n":22,"name":"돌다리.구리전통시장(중)","id":"39038","lat":37.600501,"lng":127.138749},{"n":23,"name":"한양대구리병원(중)","id":"39010","lat":37.600708,"lng":127.133683},{"n":24,"name":"교문사거리(중)","id":"39028","lat":37.600904,"lng":127.129072},{"n":25,"name":"딸기원(중)","id":"39021","lat":37.600618,"lng":127.120075},{"n":26,"name":"망우역사문화공원","id":"07444","lat":37.601846,"lng":127.11531},{"n":27,"name":"망우동고개","id":"07143","lat":37.60069,"lng":127.107379},{"n":28,"name":"금란교회","id":"07011","lat":37.60053,"lng":127.104033},{"n":29,"name":"우림시장.망우사거리","id":"07009","lat":37.599565,"lng":127.098635},{"n":30,"name":"망우역.망우지구대","id":"07007","lat":37.598848,"lng":127.09539},{"n":31,"name":"망우역","id":"07001","lat":37.597828,"lng":127.091139},{"n":32,"name":"상봉역.중랑우체국","id":"07003","lat":37.595959,"lng":127.083744},{"n":33,"name":"중랑역.동부시장","id":"07005","lat":37.594008,"lng":127.076031},{"n":34,"name":"중랑교","id":"06009","lat":37.591758,"lng":127.067666},{"n":35,"name":"삼육서울병원.삼육보건대학교","id":"06011","lat":37.589691,"lng":127.060686},{"n":36,"name":"시조사삼거리.회기역","id":"06013","lat":37.588707,"lng":127.056888},{"n":37,"name":"우산빌딩앞","id":"06321","lat":37.588882,"lng":127.054677},{"n":38,"name":"경희대입구","id":"06271","lat":37.591583,"lng":127.052713},{"n":39,"name":"서울바이오허브","id":"06273","lat":37.591609,"lng":127.049277},{"n":40,"name":"한국과학기술원.홍릉초등학교","id":"06274","lat":37.591769,"lng":127.045747},{"n":41,"name":"세종대왕기념관","id":"06278","lat":37.589853,"lng":127.04238},{"n":42,"name":"영휘원사거리.(구)홍릉사거리","id":"06280","lat":37.586001,"lng":127.043175},{"n":43,"name":"동대문경찰서","id":"06282","lat":37.58414,"lng":127.043784},{"n":44,"name":"현대코아","id":"06285","lat":37.581486,"lng":127.044656},{"n":45,"name":"청량리청과물도매시장","id":"06022","lat":37.578791,"lng":127.040605},{"n":46,"name":"제기동역.서울약령시","id":"06024","lat":37.578217,"lng":127.035323},{"n":47,"name":"용두동사거리.한국의류시험연구원","id":"06026","lat":37.577172,"lng":127.028236},{"n":48,"name":"신설동역","id":"06028","lat":37.575827,"lng":127.023843},{"n":49,"name":"동묘앞.서울혜화경찰서","id":"01044","lat":37.574246,"lng":127.019553},{"n":50,"name":"동대문역.흥인지문","id":"01037","lat":37.572152,"lng":127.012419},{"n":51,"name":"종로6가.동대문종합시장","id":"01022","lat":37.571127,"lng":127.005714},{"n":52,"name":"종로5가역.광장시장","id":"01020","lat":37.57093,"lng":126.999604},{"n":53,"name":"종로4가.종묘","id":"01018","lat":37.570637,"lng":126.995396},{"n":54,"name":"종로3가역.탑골공원","id":"01016","lat":37.570361,"lng":126.989988},{"n":55,"name":"종로2가","id":"01014","lat":37.570238,"lng":126.986536},{"n":56,"name":"을지로입구역.광교","id":"02246","lat":37.567649,"lng":126.982566},{"n":57,"name":"소공동.롯데영플라자","id":"02141","lat":37.562891,"lng":126.981548},{"n":58,"name":"북창동.남대문시장","id":"02127","lat":37.561273,"lng":126.978555},{"n":59,"name":"서울역버스환승센터","id":"02006","lat":37.555479,"lng":126.972855},{"n":60,"name":"숭례문","id":"02122","lat":37.55842,"lng":126.974044},{"n":61,"name":"남대문시장앞.이회영활동터","id":"02219","lat":37.560939,"lng":126.97858},{"n":62,"name":"명동.롯데영플라자","id":"02142","lat":37.562885,"lng":126.982008},{"n":63,"name":"우리은행종로지점","id":"02139","lat":37.567839,"lng":126.982866},{"n":64,"name":"종로2가","id":"01013","lat":37.57017,"lng":126.984991},{"n":65,"name":"종로3가역.탑골공원","id":"01015","lat":37.570209,"lng":126.989326},{"n":66,"name":"종로4가.종묘","id":"01017","lat":37.570507,"lng":126.994722},{"n":67,"name":"종로5가역.광장시장","id":"01019","lat":37.570783,"lng":126.998853},{"n":68,"name":"종로6가.동대문종합시장","id":"01021","lat":37.57101,"lng":127.004464},{"n":69,"name":"동대문역.흥인지문","id":"01023","lat":37.572449,"lng":127.013813},{"n":70,"name":"동묘앞.서울혜화경찰서","id":"01041","lat":37.573832,"lng":127.01861},{"n":71,"name":"신설동역","id":"06027","lat":37.57615,"lng":127.025045},{"n":72,"name":"용두동사거리","id":"06025","lat":37.577532,"lng":127.029988},{"n":73,"name":"제기동역.서울약령시","id":"06023","lat":37.578144,"lng":127.037779},{"n":74,"name":"청량리수산시장","id":"06418","lat":37.578643,"lng":127.040871},{"n":75,"name":"현대코아","id":"06284","lat":37.581812,"lng":127.044873},{"n":76,"name":"동대문경찰서","id":"06283","lat":37.583559,"lng":127.044261},{"n":77,"name":"영휘원사거리.(구)홍릉사거리","id":"06281","lat":37.586014,"lng":127.043466},{"n":78,"name":"세종대왕기념관","id":"06279","lat":37.590462,"lng":127.042567},{"n":79,"name":"한국과학기술원.홍릉초등학교","id":"06275","lat":37.591545,"lng":127.046963},{"n":80,"name":"서울바이오허브","id":"06272","lat":37.591388,"lng":127.05014},{"n":81,"name":"경희대입구","id":"06270","lat":37.591272,"lng":127.053012},{"n":82,"name":"삼육서울병원.삼육보건대학교","id":"06012","lat":37.589992,"lng":127.061951},{"n":83,"name":"중랑교","id":"06010","lat":37.591426,"lng":127.066835},{"n":84,"name":"중랑역.동부시장","id":"07006","lat":37.593613,"lng":127.074938},{"n":85,"name":"상봉역.중랑우체국","id":"07004","lat":37.59575,"lng":127.083273},{"n":86,"name":"망우역","id":"07002","lat":37.597603,"lng":127.090465},{"n":87,"name":"망우역.망우지구대","id":"07008","lat":37.598558,"lng":127.094871},{"n":88,"name":"우림시장.망우사거리","id":"07010","lat":37.599368,"lng":127.098222},{"n":89,"name":"금란교회","id":"07012","lat":37.600364,"lng":127.103357},{"n":90,"name":"동부제일병원.망우역사문화공원","id":"07014","lat":37.600478,"lng":127.107756},{"n":91,"name":"망우역사문화공원","id":"07443","lat":37.601548,"lng":127.115214},{"n":92,"name":"딸기원(중)","id":"39026","lat":37.600479,"lng":127.119712},{"n":93,"name":"교문사거리(중)","id":"39025","lat":37.600821,"lng":127.128616},{"n":94,"name":"한양대구리병원.새마을금고(중)","id":"39029","lat":37.600619,"lng":127.133189},{"n":95,"name":"돌다리.구리전통시장(중)","id":"39045","lat":37.600412,"lng":127.138456},{"n":96,"name":"새마을금고.구리시장입구","id":"39042","lat":37.598344,"lng":127.142915},{"n":97,"name":"남양시장","id":"39050","lat":37.59676,"lng":127.144932},{"n":98,"name":"수택1동행정복지센터.축산농협구리지점","id":"39039","lat":37.59536,"lng":127.147065},{"n":99,"name":"신정형외과의원","id":"39070","lat":37.594631,"lng":127.148768},{"n":100,"name":"검배사거리","id":"39047","lat":37.594277,"lng":127.150282},{"n":101,"name":"태영데시앙","id":"39053","lat":37.593543,"lng":127.150416},{"n":102,"name":"구리여중고.청소년문화의집","id":"39066","lat":37.591721,"lng":127.149795},{"n":103,"name":"청소년문화의집.우림아파트","id":"39072","lat":37.590907,"lng":127.148572},{"n":104,"name":"밀알마트.구리사회복지관.신토평먹자거리","id":"39073","lat":37.59128,"lng":127.146227},{"n":105,"name":"럭키아파트","id":"39075","lat":37.591801,"lng":127.14296},{"n":106,"name":"행정복지센터.새마을금고","id":"39076","lat":37.59221,"lng":127.140231},{"n":107,"name":"대림.하나아파트","id":"39079","lat":37.590795,"lng":127.137859},{"n":108,"name":"장자호수공원역3번출구.구리.한양아파트","id":"39078","lat":37.588759,"lng":127.137831},{"n":109,"name":"장자호수공원역6번출구","id":"39060","lat":37.587493,"lng":127.139198},{"n":110,"name":"삼성.e편한세상아파트","id":"39087","lat":37.586892,"lng":127.143732},{"n":111,"name":"벌말삼거리.상록아파트","id":"39085","lat":37.586872,"lng":127.148324},{"n":112,"name":"동명빌라","id":"39054","lat":37.588965,"lng":127.1491},{"n":113,"name":"구리여중고.청소년문화의집.성광교회","id":"39064","lat":37.592499,"lng":127.150379},{"n":114,"name":"수택고교.SK신일.우남아파트","id":"39044","lat":37.593477,"lng":127.154216},{"n":115,"name":"환경관리사업소.구리시곤충생태관","id":"39089","lat":37.593227,"lng":127.159717},{"n":116,"name":"구리수택차고지","id":"39088","lat":37.593557,"lng":127.156612}]},{"id":"166-1","num":"166-1","kind":"일반 (경기·남양주)","from":"연대농장입구.도곡리종점","turn":"현대코아","turnIdx":52,"first":"05:20","last":"23:30","interval":"15~35분","stops":[{"n":1,"name":"연대농장입구.도곡리종점","id":"23436","lat":37.573967,"lng":127.226733},{"n":2,"name":"도곡리차고지(경유)","id":"277103708","lat":37.5755,"lng":127.226783},{"n":3,"name":"쌍용스윗닷홈.우성.건영아파트","id":"23432","lat":37.577433,"lng":127.225967},{"n":4,"name":"도심역","id":"23429","lat":37.5796,"lng":127.222183},{"n":5,"name":"쌍용아파트.덕소중고교.서희스타힐스","id":"23137","lat":37.579417,"lng":127.219517},{"n":6,"name":"두산아파트.벽산아파트","id":"23414","lat":37.580217,"lng":127.216617},{"n":7,"name":"덕소현대아파트","id":"23411","lat":37.581767,"lng":127.215233},{"n":8,"name":"와부읍사무소","id":"23876","lat":37.584633,"lng":127.21725},{"n":9,"name":"덕소아이파크","id":"49160","lat":37.5872,"lng":127.222517},{"n":10,"name":"동부센트레빌.덕소아이파크","id":"49106","lat":37.5892,"lng":127.22375},{"n":11,"name":"동부.현대아파트삼거리","id":"23434","lat":37.5892,"lng":127.221817},{"n":12,"name":"동부센트레빌아파트.덕소성당","id":"49267","lat":37.590583,"lng":127.220133},{"n":13,"name":"강산코오롱대성아파트","id":"23421","lat":37.590617,"lng":127.218133},{"n":14,"name":"새루.강산코오롱대성아파트","id":"23419","lat":37.5894,"lng":127.217283},{"n":15,"name":"KT덕소지점","id":"23416","lat":37.588217,"lng":127.21675},{"n":16,"name":"덕소초등학교후문","id":"49570","lat":37.587317,"lng":127.215317},{"n":17,"name":"덕소초등학교.와부농협본점","id":"23405","lat":37.586867,"lng":127.213133},{"n":18,"name":"덕소역","id":"23383","lat":37.587367,"lng":127.209283},{"n":19,"name":"주공3단지.덕소역","id":"23374","lat":37.588317,"lng":127.207517},{"n":20,"name":"삼패사거리.평구마을","id":"49002","lat":37.59185,"lng":127.200167},{"n":21,"name":"역촌마을","id":"23292","lat":37.594317,"lng":127.19275},{"n":22,"name":"강북정수장","id":"23244","lat":37.5947,"lng":127.184417},{"n":23,"name":"석실마을","id":"23193","lat":37.594767,"lng":127.179933},{"n":24,"name":"수석토성입구","id":"49465","lat":37.59465,"lng":127.171933},{"n":25,"name":"가운배수펌프장","id":"23902","lat":37.595233,"lng":127.167417},{"n":26,"name":"가운고등학교","id":"23879","lat":37.599483,"lng":127.1616},{"n":27,"name":"경남아너스빌.더힐포레","id":"49034","lat":37.601283,"lng":127.15995},{"n":28,"name":"가운휴먼시아1.2단지.더힐포레","id":"23881","lat":37.603767,"lng":127.159433},{"n":29,"name":"가운지구입구","id":"23113","lat":37.6052,"lng":127.158733},{"n":30,"name":"가운휴먼시아.다산효성해링턴타워.새마을금고다산본점(중)","id":"23931","lat":37.605433,"lng":127.156183},{"n":31,"name":"왕숙교(경유)","id":"277104247","lat":37.6043,"lng":127.1494},{"n":32,"name":"롯데백화점.구리역입구(청량리.인창동방면)(중)","id":"22231","lat":37.602417,"lng":127.144217},{"n":33,"name":"돌다리.구리전통시장(중)","id":"22235","lat":37.600517,"lng":127.1387},{"n":34,"name":"한양대구리병원(중)","id":"22233","lat":37.600717,"lng":127.133633},{"n":35,"name":"교문사거리(중)","id":"22232","lat":37.600917,"lng":127.129017},{"n":36,"name":"딸기원(중)","id":"22228","lat":37.600633,"lng":127.120017},{"n":37,"name":"망우역사문화공원","id":"07444","lat":37.601817,"lng":127.1153},{"n":38,"name":"망우동고개","id":"07143","lat":37.6007,"lng":127.10735},{"n":39,"name":"금란교회(중)","id":"07011","lat":37.6005,"lng":127.103933},{"n":40,"name":"우림시장.망우사거리(중)","id":"07009","lat":37.599533,"lng":127.09875},{"n":41,"name":"망우역.망우지구대(중)","id":"07007","lat":37.598867,"lng":127.0956},{"n":42,"name":"망우역(중)","id":"07001","lat":37.597833,"lng":127.091117},{"n":43,"name":"상봉역.중랑우체국(중)","id":"07003","lat":37.59605,"lng":127.084183},{"n":44,"name":"중랑역.동부시장(중)","id":"07005","lat":37.594017,"lng":127.076133},{"n":45,"name":"중랑교(중)","id":"06009","lat":37.591733,"lng":127.067683},{"n":46,"name":"삼육서울병원.삼육보건대학교","id":"06011","lat":37.5897,"lng":127.060667},{"n":47,"name":"시조사삼거리.회기역","id":"06013","lat":37.588633,"lng":127.057017},{"n":48,"name":"시조사","id":"105000031","lat":37.586867,"lng":127.052283},{"n":49,"name":"동대문노인종합복지관","id":"105000440","lat":37.58635,"lng":127.04925},{"n":50,"name":"청랑리한신아파트.청량사입구","id":"105000211","lat":37.58675,"lng":127.047567},{"n":51,"name":"영휘원사거리.(구)홍릉사거리","id":"06280","lat":37.586,"lng":127.043183},{"n":52,"name":"동대문경찰서","id":"06282","lat":37.58365,"lng":127.04395},{"n":53,"name":"현대코아","id":"06285","lat":37.5815,"lng":127.044667},{"n":54,"name":"청량리미주상가앞","id":"105000028","lat":37.58185,"lng":127.047633},{"n":55,"name":"서울성심병원","id":"105000030","lat":37.58465,"lng":127.05085},{"n":56,"name":"휘경동입구","id":"105000033","lat":37.58765,"lng":127.055217},{"n":57,"name":"삼육서울병원.삼육보건대학교","id":"06012","lat":37.589983,"lng":127.062033},{"n":58,"name":"중랑교(중)","id":"06010","lat":37.591417,"lng":127.0669},{"n":59,"name":"중랑역.동부시장(중)","id":"07006","lat":37.593617,"lng":127.0751},{"n":60,"name":"상봉역.중랑우체국(중)","id":"07004","lat":37.595617,"lng":127.082883},{"n":61,"name":"망우역(중)","id":"07002","lat":37.597517,"lng":127.09035},{"n":62,"name":"망우역.망우지구대(중)","id":"07008","lat":37.59855,"lng":127.09485},{"n":63,"name":"우림시장.망우사거리(중)","id":"07010","lat":37.599233,"lng":127.097917},{"n":64,"name":"금란교회(중)","id":"07012","lat":37.600317,"lng":127.1032},{"n":65,"name":"동부제일병원.망우역사문화공원(중)","id":"07014","lat":37.600433,"lng":127.10765},{"n":66,"name":"망우역사문화공원","id":"07443","lat":37.6015,"lng":127.115233},{"n":67,"name":"딸기원(중)","id":"22236","lat":37.6005,"lng":127.11965},{"n":68,"name":"교문사거리(중)","id":"22229","lat":37.600833,"lng":127.128567},{"n":69,"name":"한양대구리병원.새마을금고(중)","id":"22227","lat":37.600633,"lng":127.133133},{"n":70,"name":"돌다리.구리전통시장(중)","id":"22234","lat":37.600433,"lng":127.1384},{"n":71,"name":"롯데백화점.구리역입구(중)","id":"22230","lat":37.6019,"lng":127.14335},{"n":72,"name":"왕숙교(경유)","id":"277104248","lat":37.604017,"lng":127.149517},{"n":73,"name":"가운휴먼시아.다산효성해링턴타워.새마을금고다산본점(중)","id":"23927","lat":37.605117,"lng":127.15575},{"n":74,"name":"가운지구입구","id":"49163","lat":37.6057,"lng":127.1584},{"n":75,"name":"가운휴먼시아1.2단지.더힐포레","id":"23880","lat":37.602383,"lng":127.159283},{"n":76,"name":"경남아너스빌.더힐포레","id":"23898","lat":37.60075,"lng":127.160167},{"n":77,"name":"가운고등학교","id":"23878","lat":37.598317,"lng":127.162133},{"n":78,"name":"가운배수펌프장","id":"23900","lat":37.59505,"lng":127.167333},{"n":79,"name":"수석토성입구","id":"49466","lat":37.594483,"lng":127.172},{"n":80,"name":"석실마을","id":"23207","lat":37.5946,"lng":127.179533},{"n":81,"name":"강북정수장","id":"23245","lat":37.594483,"lng":127.18445},{"n":82,"name":"역촌마을","id":"49443","lat":37.594033,"lng":127.192617},{"n":83,"name":"삼패사거리.평구마을","id":"23326","lat":37.591967,"lng":127.199633},{"n":84,"name":"신암아파트","id":"49805","lat":37.588517,"lng":127.206917},{"n":85,"name":"덕소역","id":"23376","lat":37.587533,"lng":127.2087},{"n":86,"name":"벽산메가트리움","id":"23392","lat":37.587083,"lng":127.210867},{"n":87,"name":"덕소초등학교.와부농협본점","id":"23398","lat":37.586767,"lng":127.213017},{"n":88,"name":"덕소초등학교후문","id":"49571","lat":37.587217,"lng":127.215333},{"n":89,"name":"KT덕소지점","id":"23415","lat":37.58785,"lng":127.2167},{"n":90,"name":"새루.강산코오롱대성아파트","id":"23417","lat":37.589367,"lng":127.2174},{"n":91,"name":"강산코오롱대성아파트","id":"23420","lat":37.590533,"lng":127.2182},{"n":92,"name":"강산코오롱대성아파트정문.덕소성당","id":"49266","lat":37.590067,"lng":127.220517},{"n":93,"name":"동부센트레빌.덕소아이파크","id":"49105","lat":37.5891,"lng":127.223217},{"n":94,"name":"덕소아이파크","id":"49265","lat":37.5869,"lng":127.22135},{"n":95,"name":"와부읍사무소","id":"23875","lat":37.58465,"lng":127.217017},{"n":96,"name":"덕소현대아파트","id":"23410","lat":37.5816,"lng":127.21515},{"n":97,"name":"두산아파트.벽산아파트","id":"23413","lat":37.57995,"lng":127.21655},{"n":98,"name":"쌍용아파트.덕소고교","id":"23423","lat":37.578917,"lng":127.21885},{"n":99,"name":"와부농협도곡지점.덕소중학교.해태.쌍용아파트","id":"23426","lat":37.579683,"lng":127.220917},{"n":100,"name":"도심역","id":"23430","lat":37.579433,"lng":127.222167},{"n":101,"name":"우성.쌍용스윗닷홈.건영아파트","id":"23431","lat":37.577967,"lng":127.22535},{"n":102,"name":"연대농장입구.도곡리종점","id":"23437","lat":37.574083,"lng":127.226583}]}];
-const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.59349,127.15646],[37.59352,127.15631],[37.59352,127.15534],[37.59354,127.1551],[37.59359,127.15478],[37.59359,127.1546],[37.59367,127.15445],[37.59382,127.15369],[37.59395,127.15307],[37.59394,127.1529],[37.59401,127.15277],[37.59421,127.15177],[37.59436,127.15104],[37.59435,127.15089],[37.59424,127.1508],[37.59358,127.15056],[37.59313,127.15039],[37.593,127.15037],[37.59289,127.15029],[37.59217,127.15001],[37.59205,127.15],[37.59193,127.14991],[37.59175,127.14984],[37.59082,127.14952],[37.5907,127.14951],[37.59059,127.14943],[37.58989,127.1492],[37.58976,127.1492],[37.58965,127.14911],[37.5889,127.14884],[37.58825,127.1486],[37.58812,127.14858],[37.58802,127.1485],[37.58674,127.14807],[37.58657,127.14801],[37.58644,127.148],[37.58649,127.1479],[37.58652,127.14773],[37.58651,127.1476],[37.58658,127.14745],[37.58688,127.14557],[37.58687,127.14541],[37.58693,127.14528],[37.58697,127.14508],[37.58696,127.1449],[37.58702,127.14474],[37.58713,127.14403],[37.58725,127.14326],[37.58724,127.14311],[37.58735,127.14318],[37.58836,127.14344],[37.58843,127.1435],[37.58953,127.14529],[37.58964,127.14547],[37.58971,127.14554],[37.58979,127.1455],[37.5907,127.1446],[37.59072,127.14453],[37.5907,127.14445],[37.59026,127.14374],[37.59016,127.14357],[37.5901,127.14351],[37.59006,127.14342],[37.58949,127.14247],[37.58918,127.14198],[37.5891,127.1419],[37.58901,127.14183],[37.58849,127.14145],[37.58808,127.14117],[37.58782,127.141],[37.5877,127.14093],[37.58758,127.1409],[37.58765,127.14074],[37.58773,127.14024],[37.58775,127.13985],[37.58775,127.1392],[37.58774,127.13815],[37.5877,127.13797],[37.58782,127.13801],[37.5889,127.138],[37.59063,127.13799],[37.59113,127.13798],[37.5912,127.13795],[37.59127,127.13798],[37.59231,127.13798],[37.59239,127.13795],[37.59246,127.13797],[37.59256,127.13796],[37.59337,127.13777],[37.59431,127.13755],[37.59477,127.13745],[37.59486,127.13739],[37.59495,127.1374],[37.59622,127.13709],[37.59639,127.13705],[37.59726,127.13683],[37.59735,127.13677],[37.59732,127.13693],[37.59734,127.13798],[37.59734,127.13807],[37.59737,127.13821],[37.59735,127.13835],[37.59738,127.13974],[37.59742,127.14094],[37.59745,127.14196],[37.59747,127.14217],[37.5975,127.14247],[37.59754,127.14257],[37.59755,127.14271],[37.59761,127.14292],[37.59783,127.14345],[37.5979,127.14355],[37.59801,127.14348],[37.5981,127.14339],[37.59823,127.14327],[37.59835,127.14318],[37.59907,127.14267],[37.59955,127.14232],[37.59963,127.14221],[37.59975,127.14217],[37.60011,127.14192],[37.60074,127.14148],[37.60095,127.14139],[37.60106,127.1413],[37.60121,127.1413],[37.60155,127.14117],[37.60167,127.14107],[37.60182,127.14106],[37.6027,127.14075],[37.60274,127.14073],[37.60392,127.14037],[37.60405,127.14026],[37.60406,127.14042],[37.60427,127.14135],[37.60443,127.14199],[37.60448,127.1421],[37.60438,127.14211],[37.60394,127.14226],[37.60337,127.14249],[37.60309,127.14272]],"down":[[37.60309,127.14272],[37.60298,127.14282],[37.60291,127.1429],[37.60282,127.14293],[37.60265,127.14306],[37.60257,127.14315],[37.60249,127.14318],[37.60214,127.14343],[37.60206,127.14353],[37.60203,127.14337],[37.60115,127.14143],[37.60106,127.1413],[37.60093,127.1413],[37.60072,127.14139],[37.60005,127.14187],[37.59972,127.1421],[37.59963,127.14221],[37.59951,127.14225],[37.59845,127.14301],[37.59832,127.1431],[37.59819,127.1432],[37.59805,127.14333],[37.59796,127.14343],[37.5979,127.14355],[37.59789,127.14341],[37.59766,127.14289],[37.5976,127.14268],[37.59754,127.14257],[37.59756,127.14245],[37.59752,127.14215],[37.5975,127.14194],[37.59747,127.14051],[37.59745,127.13982],[37.5974,127.13834],[37.5974,127.13832],[37.59737,127.13821],[37.5974,127.13807],[37.59738,127.13692],[37.59735,127.13677],[37.59725,127.13676],[37.59634,127.13699],[37.59585,127.13711],[37.59494,127.13733],[37.59486,127.13739],[37.59476,127.13737],[37.59378,127.13761],[37.59323,127.13774],[37.59254,127.1379],[37.59245,127.13792],[37.59239,127.13795],[37.59232,127.13792],[37.59127,127.13793],[37.5912,127.13795],[37.59113,127.13792],[37.59084,127.13793],[37.58882,127.13794],[37.58781,127.13794],[37.5877,127.13797],[37.58767,127.13815],[37.58768,127.13923],[37.58768,127.13985],[37.58766,127.14022],[37.58759,127.14072],[37.58758,127.1409],[37.58767,127.14099],[37.58779,127.14106],[37.58806,127.14123],[37.58847,127.14151],[37.58887,127.1418],[37.58898,127.14188],[37.58915,127.14203],[37.58945,127.14252],[37.59003,127.14345],[37.5901,127.14351],[37.59013,127.14361],[37.59043,127.1441],[37.59066,127.14447],[37.59072,127.14453],[37.59067,127.14456],[37.58977,127.14547],[37.58971,127.14554],[37.58968,127.14544],[37.58931,127.14484],[37.58848,127.14345],[37.58839,127.14337],[37.58737,127.14311],[37.58724,127.14311],[37.5872,127.14325],[37.58711,127.14379],[37.58696,127.14473],[37.58696,127.1449],[37.58691,127.14506],[37.58687,127.14526],[37.58687,127.14541],[37.58682,127.14555],[37.58652,127.14744],[37.58651,127.1476],[37.58647,127.14771],[37.58644,127.14789],[37.58644,127.148],[37.58655,127.14809],[37.58693,127.14822],[37.58799,127.14858],[37.58812,127.14858],[37.58823,127.14867],[37.58903,127.14897],[37.58963,127.1492],[37.58976,127.1492],[37.58987,127.14928],[37.59057,127.14951],[37.5907,127.14951],[37.5908,127.14959],[37.59191,127.14999],[37.59205,127.15],[37.59215,127.15009],[37.59256,127.15025],[37.59286,127.15037],[37.593,127.15037],[37.59311,127.15046],[37.59422,127.15088],[37.59435,127.15089],[37.5943,127.15102],[37.594,127.1525],[37.59395,127.15276],[37.59394,127.1529],[37.59388,127.15305],[37.59363,127.15427],[37.5936,127.15443],[37.59359,127.1546],[37.59352,127.15476],[37.59346,127.15509],[37.59345,127.15533],[37.59346,127.15631],[37.59349,127.15646],[37.59346,127.15665],[37.59346,127.15713],[37.59347,127.15717],[37.59349,127.15731],[37.59344,127.15749],[37.59336,127.15816],[37.59334,127.15964],[37.59334,127.15974],[37.59332,127.16097],[37.59332,127.16111],[37.59337,127.16114],[37.59352,127.16115],[37.59358,127.16113],[37.59358,127.16099],[37.59358,127.1606],[37.5936,127.1583],[37.59354,127.15748],[37.59349,127.15731],[37.59354,127.15715],[37.59353,127.15664],[37.59349,127.15646],[37.5936,127.15655],[37.59361,127.15655]]},"201":{"up":[[37.593557,127.158267],[37.593556,127.158233],[37.593543,127.157471],[37.593539,127.156291],[37.593543,127.155604],[37.59356,127.155089],[37.593649,127.154671],[37.593657,127.15464],[37.593657,127.154641],[37.593688,127.154549],[37.593781,127.15383],[37.593951,127.152908],[37.593962,127.15279],[37.593962,127.152791],[37.594033,127.152386],[37.59429,127.150832],[37.594252,127.150764],[37.594229,127.150741],[37.593545,127.150494],[37.592873,127.150226],[37.592571,127.150097],[37.592251,127.149957],[37.592167,127.14992],[37.59215,127.14992],[37.592163,127.149944],[37.591517,127.149709],[37.591518,127.149709],[37.590733,127.149403],[37.590727,127.149401],[37.590547,127.149353],[37.590283,127.149264],[37.590159,127.149208],[37.589807,127.149023],[37.589805,127.149022],[37.589493,127.148872],[37.589376,127.14882],[37.589146,127.148744],[37.588773,127.148622],[37.588713,127.1486],[37.588343,127.148463],[37.588233,127.148424],[37.588232,127.148423],[37.587866,127.148305],[37.587679,127.148246],[37.587532,127.148194],[37.587237,127.148087],[37.586714,127.147895],[37.586547,127.147831],[37.586427,127.147786],[37.586465,127.147855],[37.586887,127.145423],[37.587293,127.143141],[37.587682,127.140906],[37.587682,127.140903],[37.587785,127.140093],[37.587785,127.140087],[37.587806,127.138863],[37.587807,127.137882],[37.587748,127.137944],[37.587792,127.137953],[37.587825,127.13795],[37.588798,127.137943],[37.590679,127.137937],[37.592294,127.137964],[37.592323,127.137958],[37.592362,127.137958],[37.592304,127.137865],[37.592302,127.137899],[37.592306,127.137931],[37.592347,127.138363],[37.592354,127.138683],[37.592333,127.138868],[37.592242,127.139486],[37.592134,127.140204],[37.591778,127.142295],[37.591761,127.142344],[37.59175,127.142391],[37.591749,127.142393],[37.591614,127.143297],[37.591419,127.144613],[37.591293,127.145438],[37.59129,127.145433],[37.591247,127.145454],[37.591218,127.14553],[37.591179,127.145696],[37.591196,127.14575],[37.591222,127.145792],[37.591235,127.145797],[37.591176,127.145791],[37.59115,127.145877],[37.591116,127.146108],[37.591052,127.146473],[37.590687,127.148758],[37.590606,127.14923],[37.590598,127.14937],[37.590602,127.149434],[37.590644,127.149445],[37.590691,127.149519],[37.591476,127.149824],[37.591477,127.149824],[37.592124,127.15006],[37.592122,127.150059],[37.592174,127.150086],[37.593253,127.150526],[37.59412,127.150858],[37.594211,127.150879],[37.594343,127.150851],[37.59436,127.150808],[37.594496,127.150068],[37.594594,127.149639],[37.594738,127.148958],[37.594857,127.148545],[37.5949,127.148416],[37.595376,127.147466],[37.595396,127.147436],[37.595411,127.147414],[37.595477,127.14731],[37.595572,127.147162],[37.59589,127.146672],[37.596111,127.146333],[37.596429,127.145841],[37.596741,127.145364],[37.597086,127.144827],[37.597324,127.14445],[37.597741,127.143773],[37.597843,127.143602],[37.597926,127.143475],[37.597911,127.143528],[37.597991,127.143453],[37.598361,127.143174],[37.598714,127.142884],[37.599296,127.142418],[37.600988,127.141243],[37.601033,127.141202],[37.601048,127.141118],[37.601013,127.141065],[37.600793,127.140542],[37.600555,127.139746],[37.600505,127.139286],[37.600656,127.135873],[37.60066,127.135804],[37.600659,127.135792],[37.600659,127.13576],[37.600714,127.13452],[37.600753,127.13319],[37.600753,127.133169],[37.600761,127.133159],[37.600764,127.133128],[37.600828,127.131895],[37.600887,127.130655],[37.600889,127.130622],[37.600885,127.13062],[37.600885,127.130588],[37.600894,127.130299],[37.600911,127.129558],[37.600932,127.128893],[37.600953,127.128421],[37.600979,127.127954],[37.601026,127.127482],[37.601077,127.126898],[37.601111,127.126651],[37.601149,127.12642],[37.601187,127.126168],[37.601285,127.125739],[37.601327,127.125422],[37.60137,127.125052],[37.601374,127.124902],[37.601374,127.124516],[37.601374,127.124376],[37.601366,127.124344],[37.601359,127.124351],[37.601359,127.124308],[37.601346,127.124184],[37.601299,127.123594],[37.601278,127.123444],[37.601167,127.122897],[37.60115,127.12287],[37.601156,127.122857],[37.601151,127.122819],[37.60091,127.121566],[37.600909,127.121562],[37.600653,127.120433],[37.600579,127.119988],[37.600532,127.1196],[37.600532,127.119326],[37.600547,127.119065],[37.600561,127.118865],[37.600589,127.118646],[37.600613,127.118476],[37.600646,127.118312],[37.600765,127.11782],[37.600783,127.117773],[37.600784,127.117768],[37.600759,127.117756],[37.600772,127.117724],[37.600802,127.117617],[37.600861,127.11744],[37.601006,127.117129],[37.601108,127.116903],[37.601529,127.116061],[37.601576,127.115959],[37.601614,127.115847],[37.601665,127.115648],[37.601678,127.115535],[37.601682,127.115487],[37.601678,127.115455],[37.601666,127.115453],[37.601688,127.115347],[37.601704,127.115113],[37.601673,127.114724],[37.601665,127.114624],[37.601582,127.114169],[37.601512,127.113968],[37.601409,127.113766],[37.601239,127.113505],[37.601208,127.113457],[37.601205,127.113453],[37.601168,127.113408],[37.601047,127.113261],[37.601006,127.113212],[37.60084,127.112992],[37.600772,127.112885],[37.600598,127.11252],[37.600462,127.112075],[37.600407,127.111651],[37.600377,127.111388],[37.60039,127.110906],[37.600428,127.109951],[37.600466,127.109473],[37.600471,127.109414],[37.600453,127.109404],[37.600459,127.109346],[37.600501,127.108782],[37.600531,127.108262],[37.600536,127.108192],[37.600538,127.108147],[37.600619,127.107087],[37.600691,127.1061],[37.600699,127.105976],[37.600696,127.105928],[37.600696,127.105499],[37.600661,127.105111],[37.600623,127.104651],[37.60053,127.103796],[37.600525,127.103753],[37.60052,127.10372],[37.600508,127.103625],[37.6005,127.103562],[37.600445,127.103085],[37.600368,127.102489],[37.600343,127.102333],[37.600339,127.102308],[37.600334,127.102237],[37.600322,127.102157],[37.600186,127.101551],[37.600147,127.101379],[37.600109,127.101213],[37.600071,127.101025],[37.599926,127.100365],[37.599908,127.100304],[37.599898,127.100255],[37.59969,127.099243],[37.599613,127.098873],[37.599596,127.098814],[37.599604,127.098812],[37.599587,127.098764],[37.599429,127.098002],[37.599272,127.097289],[37.599264,127.097246],[37.599259,127.097246],[37.599247,127.097192],[37.599038,127.096248],[37.598823,127.095355],[37.59881,127.095299],[37.598801,127.09524],[37.598247,127.09283],[37.598233,127.092771],[37.598218,127.092708],[37.597946,127.091528],[37.597929,127.091473],[37.597921,127.09141],[37.597462,127.089377],[37.597445,127.089313],[37.597427,127.089331],[37.597418,127.089276],[37.597363,127.089019],[37.597282,127.088665],[37.597205,127.088381],[37.597148,127.088167],[37.597133,127.088106],[37.597119,127.08805],[37.596886,127.08722],[37.596592,127.086163],[37.59641,127.08552],[37.596397,127.085466],[37.596418,127.085467],[37.596401,127.085403],[37.595963,127.083697],[37.59547,127.081776],[37.5951,127.080339],[37.595083,127.080279],[37.59504,127.080289],[37.595027,127.080221],[37.594789,127.079218],[37.594466,127.077888],[37.594296,127.077196],[37.594284,127.077145],[37.594268,127.077151],[37.594242,127.077092],[37.593919,127.075793],[37.593588,127.074404],[37.593575,127.074358],[37.593557,127.074289],[37.593175,127.072789],[37.593162,127.072737],[37.59315,127.072686],[37.593068,127.07237],[37.593004,127.072101],[37.592949,127.071855],[37.592908,127.071668],[37.592901,127.071633],[37.592894,127.071607],[37.592889,127.071591],[37.592758,127.071112],[37.592725,127.070988],[37.592723,127.070982],[37.59253,127.070319],[37.592328,127.069628],[37.59229,127.069498],[37.592202,127.069202],[37.592196,127.06918],[37.592119,127.068924],[37.59209,127.068828],[37.591624,127.067265],[37.591611,127.067223],[37.591588,127.067139],[37.591348,127.066277],[37.59134,127.066249],[37.591315,127.066163],[37.590963,127.064969],[37.590784,127.064389],[37.590708,127.064121],[37.590478,127.063343],[37.590472,127.063327],[37.590458,127.06328],[37.590356,127.062936],[37.59022,127.062475],[37.590188,127.062366],[37.590181,127.062341],[37.58944,127.059836],[37.58922,127.059052],[37.589212,127.059025],[37.58916,127.058838],[37.589145,127.058786],[37.589127,127.058722],[37.588994,127.058245],[37.58876,127.057343],[37.588532,127.056686],[37.588237,127.055966],[37.588158,127.055824],[37.58794,127.055432],[37.587884,127.055296],[37.587846,127.055204],[37.587899,127.054899],[37.588151,127.054238],[37.588155,127.054222],[37.588153,127.05421],[37.588229,127.054063],[37.588291,127.054],[37.588374,127.053987],[37.588537,127.054121],[37.588752,127.054363],[37.588844,127.054483],[37.589303,127.055077],[37.589741,127.055697],[37.589861,127.05585],[37.589953,127.055933],[37.589964,127.055942],[37.590053,127.055934],[37.590066,127.055928],[37.59033,127.055322],[37.590517,127.054678],[37.590559,127.054571],[37.590653,127.054233],[37.590738,127.054024],[37.590883,127.053788],[37.590932,127.053702],[37.590954,127.053669],[37.591155,127.053367],[37.591459,127.052964],[37.591573,127.052678],[37.591622,127.0524],[37.591592,127.052335],[37.591563,127.05227],[37.5915,127.052183],[37.591421,127.052074],[37.591323,127.051871],[37.591333,127.051747],[37.591339,127.051674],[37.591348,127.05156],[37.591443,127.051006],[37.591457,127.050852],[37.591463,127.050787],[37.591468,127.05073],[37.591471,127.050701],[37.59149,127.049837],[37.591491,127.049782],[37.591492,127.049749],[37.591493,127.049719],[37.591567,127.047878],[37.591821,127.044133],[37.5918,127.043819],[37.591384,127.042387],[37.591335,127.042376],[37.59128,127.042372],[37.590969,127.042353],[37.590201,127.042305],[37.589344,127.042572],[37.588219,127.042742],[37.587211,127.042938],[37.58675,127.043027],[37.586694,127.043038],[37.586699,127.043022],[37.586645,127.04304],[37.58625,127.043169],[37.586171,127.043195],[37.586131,127.043208],[37.58509,127.043549],[37.584778,127.043651],[37.583137,127.044187],[37.583088,127.044203],[37.58305,127.044216],[37.581973,127.044566],[37.581912,127.044586],[37.581859,127.044604],[37.58063,127.045004],[37.58034,127.044859],[37.580098,127.044733],[37.579717,127.043516],[37.579398,127.0425],[37.57902,127.041314],[37.579005,127.041268],[37.578984,127.041203],[37.578403,127.039393],[37.578317,127.038957],[37.578303,127.038865],[37.578246,127.03849],[37.578244,127.038428],[37.578242,127.038361],[37.578242,127.038298],[37.578238,127.037777],[37.578238,127.037711],[37.578237,127.037657],[37.578231,127.036865],[37.578231,127.036805],[37.57823,127.036754],[37.578227,127.036461],[37.578227,127.03646],[37.578225,127.036251],[37.578224,127.036186],[37.578224,127.036132],[37.578211,127.034923],[37.57821,127.034793],[37.578208,127.034607],[37.578207,127.034425],[37.578205,127.034193],[37.578204,127.034128],[37.578174,127.034124],[37.578179,127.03407],[37.578204,127.033158],[37.578203,127.032227],[37.578203,127.032211],[37.578211,127.032212],[37.578216,127.032191],[37.578177,127.031955],[37.578135,127.031671],[37.578088,127.031461],[37.578073,127.031401],[37.578016,127.031181],[37.57801,127.031158],[37.578004,127.031136],[37.577901,127.030767],[37.577816,127.030483],[37.577806,127.030455],[37.57782,127.030451],[37.577816,127.030429],[37.577761,127.030247],[37.577684,127.029979],[37.577625,127.02978],[37.577616,127.029753],[37.577595,127.029694],[37.577582,127.029657],[37.577197,127.02836],[37.577065,127.027925],[37.577046,127.02786],[37.577034,127.02782],[37.576931,127.027458],[37.576599,127.026297],[37.576517,127.02611],[37.576455,127.025821],[37.576062,127.024509],[37.576058,127.024496],[37.575931,127.02407],[37.575874,127.023909],[37.575844,127.023821],[37.575842,127.023816],[37.575838,127.023804],[37.575703,127.023398],[37.575667,127.023291],[37.575639,127.023206],[37.575628,127.023167],[37.575579,127.022993],[37.575357,127.022441],[37.575347,127.022418],[37.574935,127.021396],[37.574832,127.021141],[37.574806,127.021075],[37.574752,127.020943],[37.574028,127.01884],[37.57365,127.017743],[37.573579,127.017458],[37.573334,127.016487],[37.573161,127.015802],[37.57311,127.015641],[37.573091,127.015577],[37.573086,127.015563],[37.57254,127.013721],[37.5722,127.012631],[37.572124,127.012315],[37.571926,127.011485],[37.571794,127.010804],[37.571599,127.009813],[37.571583,127.009729],[37.571576,127.009694],[37.571496,127.009289],[37.57141,127.008993],[37.571397,127.008948],[37.571365,127.008881],[37.571227,127.008587],[37.571227,127.008583],[37.571176,127.006704],[37.571174,127.006651],[37.571173,127.006596],[37.571134,127.004964],[37.57112,127.003934],[37.571119,127.003874],[37.571119,127.003813],[37.571104,127.002715],[37.571094,127.00197],[37.571093,127.001926],[37.57109,127.001886],[37.571064,127.001511],[37.571059,127.001451],[37.571055,127.001391],[37.570982,127.00037],[37.57098,127.000342],[37.570973,127.000244],[37.5708,126.997798],[37.570798,126.997774],[37.570797,126.997749],[37.570793,126.997711],[37.570735,126.997091],[37.570724,126.996975],[37.570677,126.996478],[37.570672,126.996424],[37.570668,126.996364],[37.570594,126.995176],[37.570588,126.99508],[37.570587,126.995048],[37.570551,126.993852],[37.570549,126.993792],[37.570547,126.993732],[37.5705,126.992187],[37.570499,126.99214],[37.570495,126.99208],[37.570362,126.989438],[37.57036,126.989414],[37.570358,126.989373],[37.570317,126.988542],[37.570308,126.98836],[37.57026,126.987754],[37.570254,126.987682],[37.570255,126.987593],[37.570261,126.986934],[37.570273,126.98576],[37.570285,126.984453],[37.570291,126.983693],[37.570293,126.983606],[37.570277,126.98303],[37.570274,126.982935],[37.570188,126.982842],[37.570084,126.982828],[37.569626,126.982766],[37.568961,126.982677],[37.568959,126.982677],[37.568749,126.982661],[37.568747,126.982661],[37.568092,126.982636],[37.568033,126.982633],[37.567972,126.982631],[37.566805,126.982589],[37.566776,126.982588],[37.566752,126.982587],[37.566685,126.982584],[37.566079,126.982562],[37.566015,126.98256],[37.565937,126.982544],[37.565518,126.982458],[37.565271,126.982408],[37.563788,126.981984],[37.563751,126.981974],[37.563675,126.98195],[37.563109,126.981774],[37.562718,126.981603],[37.562249,126.981321],[37.561971,126.981205],[37.5619,126.981176],[37.561885,126.981136],[37.561781,126.980908],[37.561641,126.980672],[37.561543,126.980447],[37.561467,126.980119],[37.561416,126.97983],[37.561352,126.979502],[37.561301,126.979181],[37.561252,126.97886],[37.561171,126.978479],[37.561114,126.978177],[37.561063,126.977882],[37.561009,126.977648],[37.560782,126.976863],[37.5607,126.976487],[37.560684,126.976434],[37.560663,126.976432],[37.560654,126.976406],[37.560615,126.976278],[37.560591,126.976144],[37.560587,126.975973],[37.560595,126.975817],[37.560608,126.975667],[37.560604,126.975624],[37.560604,126.975608],[37.560618,126.975527],[37.560606,126.975501],[37.560593,126.975452],[37.560555,126.97534],[37.560517,126.975216],[37.560474,126.975093],[37.560379,126.974931],[37.560277,126.974813],[37.560197,126.974733],[37.560147,126.974685],[37.560096,126.974653],[37.560074,126.974637],[37.56007,126.974578],[37.560044,126.974546],[37.559968,126.974353],[37.559912,126.974149],[37.559904,126.974084],[37.559927,126.974071],[37.559924,126.974055],[37.559898,126.97383],[37.559864,126.97361],[37.55986,126.973594],[37.55986,126.973588],[37.559787,126.972862],[37.559783,126.972822],[37.559774,126.972729],[37.559649,126.971484],[37.559643,126.971425],[37.559635,126.971349],[37.559564,126.971239],[37.559547,126.971239],[37.559389,126.971282],[37.559181,126.971336],[37.558972,126.971376],[37.558739,126.971427],[37.558607,126.971448],[37.558492,126.971459],[37.558326,126.971486],[37.558156,126.971523],[37.558143,126.971529],[37.55813,126.971534],[37.558136,126.971577],[37.558119,126.971577],[37.558094,126.971577],[37.558,126.971588],[37.557762,126.971631],[37.557677,126.971674],[37.557652,126.97169],[37.557624,126.971725],[37.557586,126.971752],[37.557403,126.971913],[37.557216,126.972122],[37.557075,126.972305],[37.556952,126.972519],[37.556935,126.972546],[37.557051,126.972504],[37.557034,126.972504],[37.556928,126.972499],[37.556667,126.97251],[37.556348,126.972526],[37.555889,126.972558],[37.555404,126.972585],[37.554949,126.972617],[37.554635,126.972633],[37.554243,126.97266],[37.554171,126.97267],[37.554161,126.972906],[37.554182,126.972906],[37.554493,126.972901],[37.554837,126.972884],[37.555152,126.972868],[37.555169,126.972863],[37.555169,126.972884],[37.555186,126.972884],[37.555479,126.972884]],"down":[[37.555479,126.972884],[37.555786,126.972874],[37.5561,126.972852],[37.556319,126.972842],[37.556591,126.972805],[37.556978,126.972746],[37.557008,126.97274],[37.557033,126.97274],[37.557,126.972735],[37.557021,126.972746],[37.557187,126.972869],[37.55731,126.972966],[37.557468,126.973087],[37.55751,126.973119],[37.557537,126.973064],[37.557576,126.973096],[37.557733,126.973236],[37.558018,126.973493],[37.558218,126.973665],[37.558481,126.973888],[37.558732,126.97413],[37.559005,126.974398],[37.559039,126.97443],[37.559039,126.974441],[37.559077,126.974478],[37.559153,126.974532],[37.559587,126.974671],[37.559971,126.974827],[37.56012,126.974945],[37.560329,126.975189],[37.560419,126.975377],[37.560448,126.975482],[37.560486,126.975621],[37.560495,126.975648],[37.560472,126.975608],[37.560472,126.975624],[37.560472,126.97564],[37.560455,126.975833],[37.560455,126.975994],[37.560468,126.976225],[37.560489,126.976407],[37.560496,126.976455],[37.560504,126.976493],[37.560538,126.976503],[37.560547,126.976536],[37.560629,126.976783],[37.560781,126.977233],[37.56091,126.97763],[37.561024,126.978172],[37.561155,126.979102],[37.56119,126.979326],[37.561342,126.980091],[37.561495,126.980656],[37.561593,126.980827],[37.561618,126.980857],[37.561685,126.981043],[37.561744,126.981187],[37.561787,126.98129],[37.561808,126.981303],[37.561851,126.981328],[37.561923,126.98137],[37.561939,126.981377],[37.562305,126.981555],[37.562701,126.981764],[37.563049,126.981925],[37.563334,126.982032],[37.563619,126.982123],[37.56367,126.982139],[37.563702,126.982145],[37.563712,126.982148],[37.563736,126.982155],[37.565241,126.982585],[37.565463,126.982629],[37.565483,126.982633],[37.565943,126.982724],[37.566012,126.982738],[37.566085,126.982741],[37.566741,126.982766],[37.566745,126.982766],[37.566883,126.982772],[37.568026,126.982816],[37.568726,126.982843],[37.568734,126.982843],[37.568938,126.982856],[37.569552,126.982937],[37.56961,126.982945],[37.569861,126.983045],[37.569953,126.98313],[37.570019,126.983261],[37.570103,126.983697],[37.570098,126.984388],[37.570097,126.984448],[37.570096,126.984508],[37.570086,126.985689],[37.570086,126.985752],[37.570085,126.98581],[37.570076,126.986863],[37.570076,126.986924],[37.570075,126.986984],[37.570071,126.987486],[37.570075,126.987572],[37.57008,126.987686],[37.570087,126.9878],[37.570127,126.988495],[37.570131,126.988555],[37.570134,126.988615],[37.570179,126.98939],[37.570181,126.989422],[37.570182,126.989451],[37.570307,126.992113],[37.570309,126.992158],[37.570307,126.992197],[37.570315,126.992357],[37.570344,126.993146],[37.57037,126.993714],[37.570374,126.993763],[37.570373,126.9938],[37.570428,126.994964],[37.570434,126.995099],[37.570442,126.995219],[37.570526,126.996447],[37.570579,126.996987],[37.570596,126.997153],[37.570652,126.99772],[37.570658,126.997777],[37.570659,126.997786],[37.57066,126.99781],[37.570796,127.000357],[37.570862,127.001459],[37.570884,127.001831],[37.57089,127.001937],[37.570892,127.002047],[37.570903,127.002656],[37.570904,127.002716],[37.570905,127.002776],[37.570924,127.003806],[37.570925,127.003866],[37.570926,127.003926],[37.570975,127.006581],[37.570976,127.006655],[37.570977,127.006701],[37.570999,127.008184],[37.571005,127.008585],[37.571006,127.008613],[37.571183,127.008973],[37.571219,127.009045],[37.57126,127.009148],[37.571343,127.009357],[37.571429,127.009789],[37.571588,127.010588],[37.571627,127.010784],[37.57164,127.010846],[37.57164,127.010849],[37.57165,127.010901],[37.571769,127.011539],[37.571957,127.012323],[37.571971,127.012383],[37.571986,127.012442],[37.572033,127.012642],[37.572047,127.012697],[37.572065,127.012759],[37.57237,127.013756],[37.572389,127.013816],[37.572407,127.013876],[37.572835,127.015276],[37.572914,127.015535],[37.572939,127.015618],[37.572953,127.015675],[37.573151,127.016472],[37.573173,127.016562],[37.573181,127.016591],[37.573315,127.017133],[37.573418,127.017484],[37.573432,127.017533],[37.573453,127.017606],[37.573519,127.017831],[37.573858,127.018853],[37.573864,127.018872],[37.573877,127.018911],[37.573897,127.018968],[37.574607,127.021037],[37.574648,127.021138],[37.574661,127.021172],[37.574704,127.021281],[37.575193,127.022507],[37.575201,127.022528],[37.575335,127.022864],[37.575434,127.023113],[37.57545,127.023172],[37.575466,127.023234],[37.57547,127.02325],[37.575486,127.023296],[37.57552,127.02339],[37.575675,127.02383],[37.575888,127.024512],[37.575894,127.024534],[37.575929,127.024644],[37.576309,127.025869],[37.57637,127.02611],[37.576381,127.026157],[37.576406,127.026215],[37.576455,127.026334],[37.576768,127.027461],[37.576779,127.027501],[37.576799,127.027573],[37.576819,127.027644],[37.576886,127.027838],[37.576908,127.027901],[37.576921,127.027953],[37.576984,127.028205],[37.577021,127.028332],[37.577043,127.028406],[37.577055,127.028449],[37.577423,127.029708],[37.577437,127.029755],[37.577444,127.029778],[37.577457,127.029824],[37.57763,127.030412],[37.57765,127.030483],[37.57766,127.030559],[37.577669,127.030627],[37.577827,127.031127],[37.57785,127.031202],[37.577851,127.031205],[37.577861,127.031247],[37.577975,127.031748],[37.57802,127.032104],[37.578024,127.032152],[37.578029,127.032195],[37.57802,127.032216],[37.578024,127.032259],[37.578026,127.032279],[37.578017,127.032477],[37.578021,127.032751],[37.578034,127.032971],[37.578036,127.033274],[37.578037,127.033325],[37.578037,127.033395],[37.578043,127.034088],[37.578044,127.034129],[37.578044,127.03421],[37.578046,127.034415],[37.578048,127.034597],[37.578049,127.034782],[37.578049,127.034788],[37.578051,127.034926],[37.578064,127.036188],[37.578066,127.036399],[37.578067,127.036462],[37.578067,127.036463],[37.578068,127.036522],[37.57807,127.036688],[37.578071,127.036805],[37.578071,127.03683],[37.578081,127.037713],[37.578084,127.037957],[37.578088,127.038297],[37.578088,127.038356],[37.578094,127.038421],[37.578119,127.038674],[37.578135,127.038844],[37.578139,127.038884],[37.578147,127.038965],[37.578151,127.039005],[37.578258,127.039471],[37.57885,127.041338],[37.579225,127.042548],[37.579231,127.042569],[37.57925,127.042627],[37.579533,127.043526],[37.579547,127.043569],[37.57957,127.043642],[37.580053,127.045175],[37.580091,127.045294],[37.5802,127.04532],[37.580292,127.045267],[37.580347,127.045236],[37.580849,127.045072],[37.581953,127.04471],[37.583072,127.044344],[37.583113,127.04433],[37.583144,127.04432],[37.58479,127.043781],[37.584817,127.043772],[37.58492,127.043738],[37.585064,127.043691],[37.585129,127.04367],[37.585179,127.043653],[37.586137,127.043339],[37.586209,127.043316],[37.586255,127.043301],[37.58665,127.043171],[37.58672,127.043148],[37.586708,127.043127],[37.586753,127.043118],[37.58679,127.043111],[37.588234,127.042842],[37.589362,127.042666],[37.590208,127.042349],[37.590969,127.042394],[37.59107,127.042425],[37.591127,127.042446],[37.59118,127.042472],[37.591224,127.042514],[37.591292,127.042625],[37.59134,127.042745],[37.591403,127.042893],[37.591496,127.043106],[37.591715,127.043832],[37.59174,127.044136],[37.591496,127.047872],[37.59142,127.049748],[37.591419,127.049781],[37.591408,127.050699],[37.591395,127.050778],[37.59127,127.051546],[37.591267,127.051574],[37.591259,127.051668],[37.591255,127.051713],[37.591238,127.051899],[37.591261,127.051941],[37.591396,127.052183],[37.591495,127.052314],[37.591536,127.052404],[37.591493,127.052645],[37.591388,127.052906],[37.591095,127.053298],[37.590898,127.0536],[37.590862,127.053656],[37.590833,127.053701],[37.590681,127.053934],[37.590503,127.054419],[37.590488,127.054499],[37.590156,127.055519],[37.590147,127.055547],[37.590132,127.055583],[37.590072,127.055605],[37.590021,127.055605],[37.589979,127.055573],[37.589953,127.055524],[37.589919,127.055508],[37.589873,127.055514],[37.589843,127.055487],[37.589452,127.055031],[37.589209,127.054725],[37.589039,127.0545],[37.58891,127.054327],[37.588849,127.054242],[37.588368,127.053695],[37.588338,127.053657],[37.588228,127.05366],[37.588197,127.053741],[37.588041,127.054146],[37.588036,127.054157],[37.588032,127.054173],[37.587803,127.054763],[37.587708,127.055221],[37.587729,127.055273],[37.58776,127.055347],[37.587776,127.055388],[37.587829,127.055516],[37.588011,127.055849],[37.588035,127.055893],[37.588071,127.055958],[37.588124,127.056056],[37.588416,127.056751],[37.588631,127.057402],[37.588863,127.0583],[37.589018,127.058823],[37.589072,127.059008],[37.589088,127.05906],[37.589092,127.059074],[37.589107,127.059123],[37.589159,127.059301],[37.589328,127.059876],[37.589816,127.061607],[37.589903,127.061899],[37.589963,127.062099],[37.590041,127.062362],[37.590054,127.062406],[37.590076,127.062481],[37.590345,127.063382],[37.590684,127.06452],[37.590731,127.064679],[37.591199,127.066248],[37.591482,127.067253],[37.591487,127.067271],[37.591491,127.067285],[37.591854,127.068496],[37.591858,127.068499],[37.591888,127.068533],[37.591917,127.068569],[37.591891,127.068595],[37.591908,127.06866],[37.592048,127.069127],[37.592169,127.069545],[37.592208,127.069673],[37.59221,127.069678],[37.592404,127.07036],[37.592593,127.071023],[37.592594,127.071029],[37.592624,127.071158],[37.592736,127.071614],[37.592749,127.071678],[37.592753,127.071678],[37.592762,127.071743],[37.592885,127.072241],[37.593005,127.072712],[37.59302,127.072773],[37.593031,127.072815],[37.593408,127.074345],[37.593421,127.074396],[37.593437,127.074462],[37.594103,127.077162],[37.594115,127.07721],[37.594134,127.077287],[37.594334,127.078049],[37.59467,127.079406],[37.594882,127.080237],[37.5949,127.080304],[37.594921,127.080301],[37.594934,127.08036],[37.595079,127.080902],[37.595227,127.08147],[37.595402,127.082168],[37.59561,127.082962],[37.595925,127.08419],[37.596231,127.085462],[37.596252,127.085515],[37.596214,127.085532],[37.596234,127.085601],[37.596372,127.086062],[37.596712,127.087275],[37.59695,127.08809],[37.596967,127.08815],[37.59698,127.088204],[37.597061,127.08852],[37.59712,127.088767],[37.597193,127.089024],[37.597261,127.089318],[37.597273,127.089367],[37.597288,127.08942],[37.597411,127.089973],[37.597619,127.090901],[37.597749,127.091467],[37.597759,127.091511],[37.597776,127.091586],[37.598027,127.092751],[37.598044,127.092805],[37.598058,127.092865],[37.598346,127.094006],[37.598635,127.095272],[37.598647,127.095331],[37.598636,127.095317],[37.598643,127.095368],[37.598749,127.095878],[37.599047,127.097273],[37.59906,127.097326],[37.599089,127.09731],[37.599098,127.097358],[37.599268,127.098099],[37.599421,127.098807],[37.599433,127.09886],[37.599443,127.09891],[37.599541,127.099371],[37.599622,127.099704],[37.59966,127.099908],[37.599741,127.100278],[37.599753,127.100337],[37.599742,127.100309],[37.59975,127.100362],[37.599782,127.100483],[37.599914,127.101089],[37.59996,127.101304],[37.600037,127.101642],[37.600135,127.102119],[37.600164,127.102221],[37.600183,127.1023],[37.600187,127.102328],[37.600194,127.102387],[37.600309,127.103277],[37.600326,127.103428],[37.60035,127.103594],[37.600362,127.103685],[37.600369,127.103739],[37.600377,127.103804],[37.60038,127.10383],[37.60047,127.104624],[37.600492,127.104807],[37.600509,127.104946],[37.600526,127.105113],[37.600547,127.105477],[37.600547,127.105885],[37.600521,127.106309],[37.600385,127.108106],[37.600382,127.108177],[37.600353,127.108166],[37.600348,127.108219],[37.600323,127.10875],[37.600276,127.10934],[37.600272,127.109394],[37.600298,127.109394],[37.600288,127.109436],[37.600173,127.111303],[37.600177,127.111694],[37.600245,127.112091],[37.600352,127.112493],[37.600496,127.112864],[37.600577,127.113008],[37.601006,127.113593],[37.60104,127.113636],[37.601019,127.11361],[37.601053,127.113653],[37.60124,127.113911],[37.601346,127.114083],[37.601431,127.114281],[37.601504,127.114549],[37.601537,127.114735],[37.60155,127.115075],[37.601516,127.115354],[37.601508,127.115429],[37.601507,127.115421],[37.601512,127.115448],[37.601507,127.11548],[37.601473,127.115609],[37.601435,127.115743],[37.601401,127.115882],[37.601354,127.11599],[37.601235,127.116258],[37.601082,127.11658],[37.6009,127.116944],[37.600742,127.117325],[37.60064,127.117577],[37.600623,127.117658],[37.600615,127.11769],[37.600628,127.117681],[37.60062,127.117719],[37.600607,127.117762],[37.600547,127.118078],[37.600501,127.118379],[37.600479,127.118582],[37.600454,127.118749],[37.600428,127.119006],[37.60042,127.119178],[37.600411,127.119403],[37.600411,127.119618],[37.600424,127.119816],[37.600462,127.12002],[37.60073,127.121383],[37.600768,127.121587],[37.601011,127.122853],[37.601023,127.122895],[37.60101,127.122918],[37.601014,127.122945],[37.601108,127.123449],[37.601167,127.123814],[37.601206,127.124147],[37.601218,127.124318],[37.601218,127.124356],[37.601208,127.12436],[37.601204,127.124398],[37.6012,127.12465],[37.601195,127.124881],[37.601174,127.125095],[37.601144,127.125321],[37.601106,127.125578],[37.601064,127.125879],[37.601,127.126216],[37.60094,127.12656],[37.600898,127.126839],[37.600881,127.127107],[37.60086,127.127466],[37.600843,127.127751],[37.600783,127.128765],[37.600724,127.130132],[37.600702,127.130578],[37.600702,127.13061],[37.600728,127.130607],[37.600728,127.13064],[37.600656,127.131852],[37.600605,127.133113],[37.600605,127.133145],[37.600583,127.133146],[37.600578,127.133178],[37.60054,127.134466],[37.600502,127.135764],[37.600502,127.135802],[37.600486,127.135793],[37.600482,127.135863],[37.600427,127.137263],[37.600393,127.13803],[37.600367,127.138443],[37.600359,127.138695],[37.60035,127.138942],[37.600354,127.139141],[37.600367,127.139377],[37.600393,127.13964],[37.600431,127.139876],[37.600486,127.140096],[37.600558,127.140364],[37.600631,127.140562],[37.600728,127.140825],[37.600881,127.141168],[37.600911,127.141222],[37.600959,127.1411],[37.60092,127.141146],[37.599339,127.142246],[37.598625,127.142809],[37.598306,127.143056],[37.597871,127.143363],[37.597837,127.143396],[37.597829,127.143406],[37.597813,127.143427],[37.597744,127.143535],[37.597641,127.143707],[37.597225,127.144383],[37.596988,127.144759],[37.596643,127.145296],[37.596334,127.145739],[37.596075,127.14613],[37.595837,127.146495],[37.595493,127.14701],[37.59539,127.147171],[37.595305,127.147321],[37.595297,127.147343],[37.595293,127.14731],[37.59528,127.147332],[37.595246,127.147396],[37.594812,127.148399],[37.594757,127.148517],[37.594625,127.149],[37.594536,127.14944],[37.594349,127.150304],[37.594243,127.150749],[37.594239,127.150776],[37.594252,127.150764],[37.594229,127.150741],[37.593545,127.150494],[37.592873,127.150226],[37.592571,127.150097],[37.592251,127.149957],[37.592167,127.14992],[37.59215,127.14992],[37.592163,127.149944],[37.591517,127.149709],[37.591518,127.149709],[37.590733,127.149403],[37.590781,127.149446],[37.590845,127.149441],[37.590875,127.149285],[37.590916,127.149053],[37.591023,127.148388],[37.591299,127.146725],[37.591392,127.146151],[37.591422,127.145952],[37.591426,127.14585],[37.591363,127.145824],[37.591349,127.145814],[37.591388,127.145771],[37.591426,127.14554],[37.591417,127.145476],[37.591409,127.145458],[37.591535,127.144632],[37.591731,127.143316],[37.591866,127.142412],[37.591866,127.142414],[37.591872,127.14237],[37.591885,127.142328],[37.592251,127.140225],[37.592359,127.139505],[37.59245,127.138885],[37.592472,127.138689],[37.592465,127.138356],[37.592433,127.137923],[37.592424,127.137891],[37.592422,127.137854],[37.592362,127.137798],[37.592335,127.1378],[37.59231,127.137805],[37.590678,127.137815],[37.588797,127.13782],[37.587825,127.137816],[37.587787,127.137821],[37.587748,127.137821],[37.587689,127.137882],[37.587688,127.138862],[37.587667,127.140084],[37.587668,127.140077],[37.587565,127.140887],[37.587566,127.140884],[37.587177,127.143119],[37.586771,127.1454],[37.586771,127.145401],[37.586349,127.147833],[37.586387,127.147901],[37.586506,127.147946],[37.586673,127.14801],[37.587197,127.148203],[37.587494,127.14831],[37.587642,127.148363],[37.587831,127.148423],[37.588197,127.14854],[37.588195,127.14854],[37.588304,127.148579],[37.588673,127.148715],[37.588735,127.148738],[37.58911,127.148861],[37.589335,127.148935],[37.589445,127.148984],[37.589755,127.149133],[37.589753,127.149132],[37.590109,127.149319],[37.590242,127.149379],[37.590514,127.149471],[37.590698,127.14952],[37.590691,127.149519],[37.591476,127.149824],[37.591477,127.149824],[37.592124,127.15006],[37.592122,127.150059],[37.592174,127.150086],[37.593253,127.150526],[37.59412,127.150858],[37.594211,127.150879],[37.594173,127.150811],[37.593917,127.152364],[37.593846,127.152769],[37.593846,127.15277],[37.593815,127.152897],[37.593628,127.153916],[37.593526,127.154485],[37.593541,127.154619],[37.59354,127.154621],[37.593526,127.154654],[37.593445,127.155084],[37.593399,127.156124],[37.593403,127.157154],[37.593399,127.158238],[37.593403,127.15827],[37.59342,127.15827],[37.59342,127.158302],[37.593416,127.159568],[37.5934,127.164324],[37.59339,127.166065],[37.593395,127.166103],[37.593547,127.166096],[37.593547,127.166064],[37.593518,127.164324],[37.593549,127.159502],[37.593552,127.158302],[37.593557,127.158267],[37.593556,127.158233],[37.593543,127.157471],[37.593539,127.156291],[37.593543,127.155604],[37.59356,127.155089],[37.593649,127.154671],[37.593657,127.15464]]},"166-1":{"up":[[37.57399,127.22674],[37.57457,127.2267],[37.57483,127.22671],[37.57514,127.22678],[37.57545,127.22679],[37.57552,127.22678],[37.57623,127.22669],[37.57635,127.22666],[37.57643,127.2266],[37.5765,127.22658],[37.57714,127.22617],[37.57719,127.2261],[37.57727,127.22608],[37.57743,127.22596],[37.57811,127.22545],[37.57827,127.22531],[37.57848,127.22507],[37.5787,127.22478],[37.57887,127.22449],[37.57902,127.22411],[37.57913,127.22376],[37.57957,127.22221],[37.57964,127.22197],[37.57965,127.22184],[37.5797,127.22174],[37.57979,127.22135],[37.57979,127.22122],[37.57981,127.22111],[37.5798,127.22095],[37.57975,127.22066],[37.57967,127.22038],[37.57957,127.22003],[37.57948,127.21978],[37.57941,127.2196],[37.57941,127.21959],[37.57932,127.21942],[37.57927,127.21936],[37.57925,127.21928],[37.57902,127.21886],[37.57895,127.21869],[37.57892,127.21859],[37.5789,127.21846],[37.57889,127.21833],[37.5789,127.2182],[37.57893,127.21806],[37.57898,127.21794],[37.57909,127.21774],[37.5793,127.21748],[37.57974,127.21698],[37.57979,127.21688],[37.57987,127.21684],[37.57995,127.21678],[37.58021,127.21661],[37.58124,127.21593],[37.58143,127.21573],[37.58154,127.21559],[37.58176,127.21524],[37.58257,127.21395],[37.58267,127.21382],[37.58271,127.21373],[37.58274,127.21381],[37.58285,127.21397],[37.58323,127.21465],[37.58344,127.21504],[37.58386,127.21595],[37.58401,127.21623],[37.58434,127.21676],[37.58441,127.21683],[37.58443,127.21692],[37.58468,127.21726],[37.58486,127.21752],[37.58526,127.21813],[37.58552,127.2185],[37.58573,127.21886],[37.58583,127.21903],[37.58613,127.21972],[37.58628,127.22005],[37.58684,127.22152],[37.58709,127.22209],[37.5873,127.22249],[37.588,127.2238],[37.58815,127.22401],[37.58828,127.22415],[37.58841,127.22427],[37.58859,127.22438],[37.58872,127.22444],[37.58896,127.22451],[37.58903,127.2245],[37.58908,127.22441],[37.58917,127.22378],[37.58932,127.22281],[37.58932,127.22255],[37.58929,127.22234],[37.58923,127.2221],[37.58916,127.2219],[37.58902,127.22152],[37.58896,127.22145],[37.58903,127.22146],[37.58944,127.22133],[37.58956,127.22127],[37.58963,127.22121],[37.58979,127.22104],[37.59056,127.22012],[37.59128,127.21927],[37.59133,127.2192],[37.5913,127.21913],[37.59088,127.21858],[37.59061,127.2182],[37.59057,127.21816],[37.59045,127.21803],[37.59008,127.21772],[37.58994,127.21762],[37.58987,127.21758],[37.58941,127.21738],[37.58939,127.21737],[37.58934,127.21736],[37.5893,127.21733],[37.58862,127.21706],[37.58822,127.21686],[37.5881,127.2168],[37.58801,127.21675],[37.58789,127.21667],[37.58784,127.21662],[37.58778,127.21657],[37.58773,127.21651],[37.58768,127.21648],[37.58767,127.21642],[37.58757,127.21621],[37.58751,127.21606],[37.58745,127.21593],[37.5874,127.21576],[37.58731,127.21538],[37.58729,127.21532],[37.58727,127.21527],[37.58727,127.21521],[37.58705,127.21432],[37.58694,127.21387],[37.5869,127.21363],[37.58686,127.21318],[37.5868,127.21244],[37.5868,127.21231],[37.58678,127.21224],[37.58684,127.21221],[37.58697,127.21206],[37.58706,127.21194],[37.58711,127.21182],[37.58714,127.21169],[37.58716,127.21159],[37.58717,127.21145],[37.5872,127.21063],[37.58719,127.21056],[37.58721,127.21046],[37.58724,127.20983],[37.58725,127.2097],[37.58727,127.20957],[37.5873,127.20944],[37.58733,127.20936],[37.58735,127.2093],[37.58737,127.20927],[37.58744,127.20913],[37.58796,127.20817],[37.58798,127.20809],[37.58803,127.20804],[37.58831,127.20753],[37.5892,127.2059],[37.5893,127.2057],[37.58932,127.2056],[37.58939,127.20552],[37.58947,127.20538],[37.58952,127.20524],[37.58956,127.20509],[37.5896,127.20492],[37.58961,127.20478],[37.58961,127.20459],[37.58959,127.20444],[37.58957,127.20435],[37.58953,127.20421],[37.58946,127.20403],[37.58945,127.20397],[37.58945,127.20389],[37.58946,127.20382],[37.58949,127.20377],[37.5898,127.20333],[37.59006,127.20287],[37.59024,127.20255],[37.59042,127.20214],[37.59048,127.20199],[37.59103,127.2011],[37.59107,127.20099],[37.59116,127.20092],[37.59183,127.20013],[37.59233,127.19954],[37.5924,127.1994],[37.59252,127.19931],[37.59324,127.19848],[37.59332,127.1983],[37.59334,127.19816],[37.59329,127.19761],[37.59354,127.1964],[37.59403,127.19426],[37.59414,127.19361],[37.59424,127.19278],[37.59425,127.19273],[37.59443,127.18924],[37.59464,127.18506],[37.59461,127.18489],[37.59465,127.1847],[37.59466,127.18442],[37.59475,127.17998],[37.59477,127.17898],[37.59474,127.17884],[37.59477,127.17869],[37.59483,127.17443],[37.59482,127.17432],[37.59478,127.17418],[37.59481,127.17401],[37.59479,127.17344],[37.59475,127.17327],[37.59477,127.17311],[37.5947,127.17245],[37.59462,127.17201],[37.59451,127.17138],[37.59448,127.17127],[37.59426,127.16999],[37.59404,127.1687],[37.59397,127.16855],[37.5941,127.16855],[37.59439,127.16848],[37.59451,127.16842],[37.5946,127.16835],[37.59469,127.16827],[37.5949,127.16799],[37.59494,127.16785],[37.59504,127.16775],[37.5952,127.16747],[37.59521,127.16742],[37.59554,127.16664],[37.59576,127.16602],[37.59587,127.16566],[37.59598,127.16528],[37.59625,127.16418],[37.59632,127.16395],[37.59648,127.16359],[37.5965,127.16347],[37.59659,127.16339],[37.59673,127.16318],[37.59686,127.16306],[37.59701,127.16295],[37.59719,127.16287],[37.59796,127.16259],[37.59814,127.1625],[37.5984,127.16232],[37.59878,127.16206],[37.59886,127.16196],[37.59897,127.16192],[37.59948,127.16159],[37.59965,127.16145],[37.59983,127.16129],[37.60027,127.16086],[37.60045,127.16068],[37.60128,127.15992],[37.6013,127.15991],[37.60157,127.15972],[37.60179,127.15961],[37.60209,127.15953],[37.60241,127.15948],[37.60295,127.15943],[37.60307,127.15938],[37.60319,127.15941],[37.6037,127.15941],[37.60379,127.1594],[37.60398,127.15938],[37.60416,127.15934],[37.60435,127.15926],[37.60449,127.15919],[37.60494,127.15888],[37.60509,127.15878],[37.60521,127.15874],[37.60623,127.15841],[37.60634,127.15831],[37.60633,127.15822],[37.60606,127.15767],[37.606,127.15761],[37.60598,127.15751],[37.60572,127.15698],[37.60544,127.15634],[37.60541,127.15624],[37.60525,127.15569],[37.60517,127.15531],[37.60508,127.15371],[37.60503,127.15353],[37.60505,127.15334],[37.60491,127.1524],[37.60423,127.14949],[37.60372,127.14731],[37.60358,127.14695],[37.60294,127.14543],[37.60285,127.14532],[37.60283,127.14516],[37.60243,127.14427],[37.60215,127.14363],[37.60206,127.14353],[37.60203,127.14337],[37.60115,127.14143],[37.60106,127.1413],[37.60103,127.14112],[37.60081,127.14064],[37.60067,127.14023],[37.60057,127.13984],[37.60052,127.13943],[37.60051,127.13908],[37.60052,127.13873],[37.60061,127.1367],[37.60058,127.13653],[37.60063,127.13636],[37.60064,127.13609],[37.6006,127.13589],[37.60065,127.13571],[37.60074,127.13367],[37.60086,127.13086],[37.60082,127.13067],[37.60087,127.13048],[37.60093,127.12906],[37.60095,127.12853],[37.60098,127.12789],[37.60103,127.1274],[37.6011,127.12686],[37.6013,127.12566],[37.60137,127.12519],[37.60139,127.12486],[37.60139,127.12436],[37.60134,127.12389],[37.60068,127.1203],[37.60064,127.12007],[37.60061,127.11984],[37.60059,127.11938],[37.6006,127.11889],[37.60068,127.11818],[37.60073,127.11794],[37.60073,127.11778],[37.60082,127.11763],[37.60092,127.11737],[37.60121,127.11677],[37.6015,127.11618],[37.60161,127.11593],[37.60168,127.11564],[37.60173,127.11534],[37.60173,127.11533],[37.60174,127.115],[37.60171,127.11475],[37.60165,127.11447],[37.60156,127.11417],[37.60141,127.11389],[37.60127,127.11369],[37.60089,127.11321],[37.60073,127.11296],[37.60061,127.11272],[37.60051,127.11247],[37.60043,127.1122],[37.60037,127.11191],[37.60034,127.11152],[37.60034,127.11114],[37.60051,127.10848],[37.60049,127.10832],[37.60054,127.10814],[37.6006,127.10738],[37.60069,127.10608],[37.6007,127.10566],[37.60069,127.10529],[37.60053,127.10398],[37.60041,127.10303],[37.60028,127.10217],[37.59997,127.10062],[37.5999,127.10045],[37.5999,127.10026],[37.59957,127.09878],[37.59929,127.09752],[37.59922,127.09736],[37.59922,127.0972],[37.59887,127.09564],[37.59883,127.09546],[37.59876,127.09531],[37.59876,127.09516],[37.59824,127.09296],[37.59818,127.09282],[37.59818,127.09265],[37.59783,127.09112],[37.59746,127.08949],[37.59739,127.08934],[37.59739,127.0892],[37.59716,127.08824],[37.5971,127.08811],[37.59709,127.08797],[37.59643,127.08567],[37.59637,127.08555],[37.59636,127.0854],[37.59606,127.08423],[37.59508,127.08043],[37.59501,127.08031],[37.59501,127.08016],[37.59429,127.07734],[37.59425,127.07728],[37.59423,127.07709],[37.594,127.07621],[37.59317,127.07288],[37.59311,127.07276],[37.59312,127.07262],[37.59284,127.07146],[37.59279,127.07136],[37.59278,127.07122],[37.59215,127.06904],[37.59208,127.06892],[37.59206,127.06877],[37.59189,127.06824],[37.59175,127.06773],[37.59164,127.06731],[37.59157,127.0672],[37.59154,127.06702],[37.59025,127.0626],[37.59019,127.06249],[37.59018,127.06234],[37.58971,127.06072],[37.58865,127.05702],[37.58853,127.05659],[37.5884,127.05628],[37.58793,127.05547],[37.58787,127.0553],[37.58788,127.05506],[37.58824,127.05385],[37.58826,127.05369],[37.58818,127.05355],[37.58785,127.05322],[37.58686,127.05241],[37.58578,127.05153],[37.58568,127.05151],[37.58577,127.0514],[37.58628,127.04923],[37.58667,127.04754],[37.58684,127.04684],[37.58689,127.04652],[37.58681,127.04327],[37.58676,127.04313],[37.58663,127.04312],[37.58604,127.04331],[37.5837,127.04407],[37.58326,127.04421],[37.58315,127.04431],[37.58304,127.04429],[37.58153,127.04478]],"down":[[37.58153,127.04478],[37.58122,127.04488],[37.58113,127.04496],[37.58102,127.04494],[37.58075,127.04503],[37.58034,127.04521],[37.58027,127.04532],[37.58031,127.04543],[37.58069,127.04594],[37.58193,127.04752],[37.58233,127.04802],[37.58241,127.04807],[37.58245,127.04819],[37.58394,127.05005],[37.58447,127.05058],[37.58474,127.0508],[37.5854,127.05134],[37.58559,127.05149],[37.58568,127.05151],[37.58574,127.05161],[37.58781,127.0533],[37.58782,127.05331],[37.58783,127.05332],[37.58813,127.05362],[37.58826,127.05369],[37.58817,127.05383],[37.58809,127.05411],[37.58801,127.05438],[37.58791,127.05472],[37.58781,127.05505],[37.5878,127.05523],[37.5878,127.05532],[37.58787,127.05552],[37.58835,127.05635],[37.58846,127.05663],[37.59003,127.06205],[37.59013,127.06237],[37.59019,127.06249],[37.5902,127.06263],[37.59145,127.06694],[37.59149,127.06704],[37.59157,127.0672],[37.59158,127.06735],[37.59184,127.06829],[37.59201,127.0688],[37.59208,127.06892],[37.59207,127.06905],[37.59273,127.07124],[37.59279,127.07136],[37.5928,127.07149],[37.59306,127.07264],[37.59311,127.07276],[37.59312,127.07291],[37.59368,127.07513],[37.59418,127.07712],[37.59425,127.07728],[37.59424,127.07736],[37.59495,127.08018],[37.59501,127.08031],[37.59502,127.08046],[37.59565,127.08286],[37.59632,127.08542],[37.59637,127.08555],[37.59639,127.0857],[37.59704,127.08799],[37.5971,127.08811],[37.59711,127.08826],[37.59734,127.08922],[37.59739,127.08934],[37.5974,127.0895],[37.5976,127.09037],[37.59812,127.09267],[37.59818,127.09282],[37.59819,127.09302],[37.59864,127.09489],[37.59871,127.09518],[37.59876,127.09531],[37.59878,127.09547],[37.59917,127.09722],[37.59922,127.09736],[37.59923,127.09753],[37.59931,127.09793],[37.59983,127.10028],[37.5999,127.10045],[37.59989,127.10063],[37.60021,127.1022],[37.60033,127.10305],[37.60036,127.10324],[37.60061,127.10531],[37.60063,127.10566],[37.60061,127.10608],[37.6005,127.10768],[37.60047,127.10813],[37.60049,127.10832],[37.60045,127.10848],[37.60026,127.11113],[37.60026,127.11154],[37.6003,127.11193],[37.60036,127.11223],[37.60045,127.11251],[37.60055,127.11277],[37.60067,127.11302],[37.60083,127.11327],[37.60122,127.11375],[37.60135,127.11394],[37.60149,127.11422],[37.60158,127.1145],[37.60163,127.11476],[37.60165,127.115],[37.60165,127.11528],[37.60165,127.11532],[37.60161,127.1156],[37.60154,127.11588],[37.60144,127.11613],[37.60115,127.1167],[37.60086,127.11732],[37.60076,127.11759],[37.60073,127.11778],[37.60068,127.11791],[37.60063,127.11815],[37.6006,127.11835],[37.60054,127.11889],[37.60052,127.11939],[37.60054,127.1197],[37.60056,127.11985],[37.60062,127.12032],[37.60126,127.1239],[37.60131,127.12438],[37.60132,127.12486],[37.6013,127.12518],[37.60124,127.12557],[37.60104,127.12683],[37.60095,127.12742],[37.60091,127.12787],[37.60087,127.12852],[37.60087,127.1286],[37.60079,127.13048],[37.60082,127.13067],[37.60078,127.13087],[37.60068,127.13318],[37.60058,127.1357],[37.6006,127.13589],[37.60056,127.13609],[37.60055,127.13635],[37.60058,127.13653],[37.60054,127.13671],[37.60047,127.13844],[37.60044,127.13908],[37.60045,127.13945],[37.6005,127.13987],[37.6006,127.14027],[37.60074,127.14069],[37.60096,127.14117],[37.60106,127.1413],[37.6011,127.14147],[37.60196,127.14337],[37.60198,127.14341],[37.60206,127.14353],[37.60209,127.14368],[37.60277,127.1452],[37.60285,127.14532],[37.60289,127.14548],[37.60351,127.14698],[37.60365,127.14736],[37.60375,127.14775],[37.60379,127.14792],[37.60416,127.14951],[37.60483,127.1524],[37.60497,127.15334],[37.60503,127.15353],[37.60501,127.15372],[37.6051,127.15533],[37.60519,127.15572],[37.60521,127.15579],[37.60537,127.15638],[37.60566,127.15703],[37.60593,127.15755],[37.606,127.15761],[37.60601,127.15771],[37.60628,127.15826],[37.60634,127.15831],[37.6062,127.15832],[37.60573,127.15848],[37.60507,127.1587],[37.6049,127.1588],[37.60446,127.15911],[37.60433,127.15919],[37.60414,127.15926],[37.60396,127.1593],[37.60369,127.15933],[37.60319,127.15934],[37.60307,127.15938],[37.60295,127.15936],[37.60242,127.1594],[37.60241,127.1594],[37.60208,127.15945],[37.60178,127.15954],[37.60154,127.15965],[37.60126,127.15984],[37.6008,127.16026],[37.60042,127.16062],[37.60026,127.16077],[37.5998,127.16122],[37.59962,127.16139],[37.59945,127.16153],[37.59894,127.16187],[37.59886,127.16196],[37.59876,127.16199],[37.59838,127.16225],[37.59811,127.16243],[37.59794,127.16252],[37.59718,127.16279],[37.59699,127.16288],[37.59683,127.16299],[37.59669,127.16313],[37.59655,127.16334],[37.5965,127.16347],[37.59643,127.16356],[37.5964,127.16365],[37.59627,127.16391],[37.5962,127.16415],[37.59593,127.16525],[37.59581,127.16562],[37.59571,127.16597],[37.59548,127.16659],[37.59515,127.16741],[37.59514,127.16742],[37.59499,127.16771],[37.59494,127.16785],[37.59485,127.16794],[37.59465,127.16821],[37.59457,127.16829],[37.59449,127.16835],[37.59437,127.16841],[37.59408,127.16849],[37.59397,127.16855],[37.59397,127.16872],[37.59455,127.17203],[37.59463,127.17247],[37.59471,127.17312],[37.59475,127.17327],[37.59473,127.17343],[37.59474,127.17402],[37.59478,127.17418],[37.59476,127.17433],[37.59476,127.17443],[37.59471,127.17869],[37.59474,127.17884],[37.59471,127.17898],[37.5947,127.17957],[37.59459,127.18444],[37.59459,127.18471],[37.59461,127.18489],[37.59457,127.18506],[37.59417,127.19265],[37.59417,127.19269],[37.59405,127.19356],[37.59394,127.19424],[37.59347,127.19636],[37.5932,127.19762],[37.59325,127.19818],[37.59332,127.1983],[37.5932,127.1984],[37.59247,127.19924],[37.5924,127.1994],[37.59229,127.19948],[37.59205,127.19977],[37.59114,127.20087],[37.59107,127.20099],[37.59099,127.20106],[37.59032,127.20191],[37.58964,127.20293],[37.58948,127.20318],[37.58941,127.20335],[37.58935,127.20356],[37.58934,127.20381],[37.58936,127.20402],[37.58937,127.20413],[37.58939,127.20423],[37.58943,127.20438],[37.58946,127.20457],[37.58948,127.2047],[37.58947,127.20483],[37.58946,127.20496],[37.58943,127.20511],[37.58933,127.2055],[37.58932,127.2056],[37.58927,127.20567],[37.58917,127.20588],[37.58857,127.20698],[37.58801,127.20802],[37.58798,127.20809],[37.58794,127.20815],[37.58759,127.20878],[37.58741,127.20911],[37.58734,127.20926],[37.5873,127.20935],[37.58727,127.20944],[37.58724,127.20956],[37.58722,127.20969],[37.58721,127.20981],[37.58718,127.21046],[37.58719,127.21056],[37.58717,127.21063],[37.58716,127.21092],[37.58714,127.21144],[37.58713,127.21158],[37.58711,127.21168],[37.58708,127.2118],[37.58703,127.21191],[37.58695,127.21203],[37.58682,127.21218],[37.58678,127.21224],[37.58677,127.21231],[37.58677,127.21243],[37.58682,127.21305],[37.58687,127.21363],[37.58691,127.21388],[37.58701,127.21433],[37.58724,127.21522],[37.58727,127.21527],[37.58727,127.21534],[37.58728,127.21536],[37.58738,127.21578],[37.58743,127.21594],[37.58749,127.21609],[37.58754,127.21623],[37.58765,127.21644],[37.58768,127.21648],[37.58771,127.21653],[37.58777,127.2166],[37.58788,127.21669],[37.58789,127.2167],[37.588,127.21677],[37.5881,127.21683],[37.58861,127.21708],[37.58929,127.21736],[37.58934,127.21736],[37.58938,127.2174],[37.58939,127.21741],[37.58986,127.21762],[37.58993,127.21766],[37.59006,127.21775],[37.59044,127.21807],[37.59055,127.21819],[37.59058,127.21822],[37.59128,127.21916],[37.59133,127.2192],[37.59126,127.21925],[37.59011,127.22057],[37.58973,127.22102],[37.5896,127.22116],[37.58953,127.22121],[37.58941,127.22127],[37.58902,127.2214],[37.58896,127.22145],[37.58897,127.22156],[37.58918,127.22213],[37.58923,127.22236],[37.58926,127.22254],[37.58926,127.22281],[37.58919,127.22327],[37.58902,127.2244],[37.58903,127.2245],[37.58897,127.22444],[37.58873,127.22437],[37.58861,127.22431],[37.58844,127.2242],[37.58831,127.22409],[37.58818,127.22395],[37.58805,127.22376],[37.58714,127.22204],[37.58689,127.22147],[37.58687,127.22142],[37.58631,127.21998],[37.58618,127.21968],[37.58587,127.219],[37.58577,127.21882],[37.58556,127.21846],[37.58527,127.21803],[37.5849,127.21748],[37.58463,127.21711],[37.58446,127.21687],[37.58441,127.21683],[37.58438,127.21671],[37.58404,127.21618],[37.58389,127.21592],[37.58347,127.21501],[37.58327,127.21462],[37.58288,127.21393],[37.58276,127.21377],[37.58271,127.21373],[37.58264,127.21378],[37.58254,127.21392],[37.58169,127.21526],[37.5815,127.21555],[37.5814,127.21569],[37.58121,127.21588],[37.58001,127.21668],[37.57992,127.21674],[37.57985,127.2168],[37.57979,127.21688],[37.57971,127.21694],[37.57927,127.21746],[37.57907,127.21772],[37.57895,127.21791],[37.5789,127.21805],[37.57887,127.2182],[37.57886,127.21833],[37.57886,127.21846],[37.57889,127.2186],[37.57892,127.21872],[37.57898,127.21886],[37.57899,127.21888],[37.57922,127.2193],[37.57927,127.21936],[37.57929,127.21944],[37.57938,127.21963],[37.57945,127.2198],[37.57953,127.22005],[37.57964,127.22041],[37.57971,127.22068],[37.57976,127.22094],[37.57976,127.22096],[37.57977,127.22112],[37.57979,127.22122],[37.57975,127.22133],[37.57966,127.22171],[37.57965,127.22184],[37.57959,127.22196],[37.57951,127.22224],[37.57909,127.22373],[37.57898,127.22409],[37.57883,127.22446],[37.57866,127.22475],[37.57846,127.22502],[37.57825,127.22526],[37.57808,127.2254],[37.57802,127.22545],[37.57725,127.22603],[37.57719,127.2261],[37.57712,127.22612],[37.57649,127.22653],[37.57643,127.2266],[37.57634,127.22661],[37.57622,127.22664],[37.57546,127.22674],[37.57515,127.22673],[37.57484,127.22666],[37.57457,127.22664],[37.57411,127.22668]]}};
+// 노선 검색·상세 중계: Cloudflare Worker (비밀 키는 Worker 쪽에만 있고 이 파일에는 없습니다)
+const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
 
-(function () {
+(function (global) {
   "use strict";
 
   /* ── 1. 설정 ─────────────────────────────── */
@@ -588,12 +734,15 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
   const KEY_PLACEHOLDERS = ["여기에_카카오_자바스크립트_키_입력", "YOUR_KAKAO_JS_KEY", "YOUR_APP_KEY", ""];
   const LS = "busnavi:";
   const LS_KEY = LS + "kakaoJsKey";
-  const DEFAULT_ROUTE = "201";
+  const LS_ROUTES = LS + "routes";
+  const LS_ROUTE = LS + "route";
   const SPEEDS = {
     slow: { label: "느림", dur: 110 },
     normal: { label: "보통", dur: 65 },
     fast: { label: "빠름", dur: 35 }
   };
+  const OFF_ROUTE_M = 150;      // 이보다 멀어지면 "노선에서 벗어남"
+  const SEARCH_LIMIT = 30;      // 검색 결과 최대 표시 개수
 
   /* ── 2. 유틸 ─────────────────────────────── */
   function $(id) { return document.getElementById(id); }
@@ -623,13 +772,34 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
+  function bearingDeg(lat1, lng1, lat2, lng2) {
+    const p = Math.PI / 180;
+    const y = Math.sin((lng2 - lng1) * p) * Math.cos(lat2 * p);
+    const x = Math.cos(lat1 * p) * Math.sin(lat2 * p) - Math.sin(lat1 * p) * Math.cos(lat2 * p) * Math.cos((lng2 - lng1) * p);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function normAngle(d) {
+    while (d > 180) d -= 360;
+    while (d <= -180) d += 360;
+    return d;
+  }
   function fmtDist(m) {
     return m < 1000 ? Math.round(m) + "m" : (m / 1000).toFixed(1) + "km";
   }
-  function noteKey(rid, idx) { return LS + "note:" + rid + ":" + idx; }
-  function posKey(rid) { return LS + "pos:" + rid; }
+  function fmtDistShort(m) {
+    if (m < 100) return Math.max(10, Math.round(m / 10) * 10) + "m";
+    return fmtDist(m);
+  }
+  function noteKey(routeKey, idx) { return LS + "note:" + routeKey + ":" + idx; }
+  function posKey(routeKey) { return LS + "pos:" + routeKey; }
+  function routeKeyOf(c) {
+    const src = String(c.source || "");
+    const rid = String(c.routeId || "");
+    if (src === "tago" && c.cityCode) return "tago:" + c.cityCode + ":" + rid;
+    return src + ":" + rid;
+  }
 
-  /* ── 3. 도로 선 기하 ──────────────────────── */
+  /* ── 3. 노선 형상 기하 ───────────────────── */
   function cumulative(path) {
     const cum = [0];
     for (let i = 1; i < path.length; i++) {
@@ -654,115 +824,381 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     const a = path[lo], b = path[hi];
     return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
   }
-  function nearestOnPath(path, cum, lat, lng) {
+  // 선분 [loArc, hiArc] 안에서 가장 가까운 점: { dist, arc }
+  function nearestOnPathRange(path, cum, lat, lng, loArc, hiArc) {
+    const n = path.length;
+    if (n < 2) return null;
+    const total = cum[n - 1];
+    let lo = Math.max(0, loArc), hi = Math.min(total, hiArc);
+    if (hi < lo) return null;
+    let a = 0, b = n - 1;
+    while (a < b) {
+      const mid = (a + b) >> 1;
+      if (cum[mid + 1] < lo) a = mid + 1; else b = mid;
+    }
     const lat0 = path[0].lat * Math.PI / 180;
     const kx = Math.cos(lat0) * 111320, ky = 110540;
     const px = lng * kx, py = lat * ky;
-    let bestDist = Infinity, bestArc = 0;
-    for (let i = 1; i < path.length; i++) {
-      const ax = path[i - 1].lng * kx, ay = path[i - 1].lat * ky;
-      const bx = path[i].lng * kx, by = path[i].lat * ky;
+    let bestD = Infinity, bestArc = lo;
+    for (let i = a; i < n - 1; i++) {
+      if (cum[i] > hi) break;
+      const segLo = cum[i], segHi = cum[i + 1];
+      const ax = path[i].lng * kx, ay = path[i].lat * ky;
+      const bx = path[i + 1].lng * kx, by = path[i + 1].lat * ky;
       const dx = bx - ax, dy = by - ay;
       const l2 = dx * dx + dy * dy;
       let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
       if (t < 0) t = 0; else if (t > 1) t = 1;
+      let arc = segLo + (segHi - segLo) * t;
+      if (arc < lo) { arc = lo; t = segHi > segLo ? (lo - segLo) / (segHi - segLo) : 0; }
+      else if (arc > hi) { arc = hi; t = segHi > segLo ? (hi - segLo) / (segHi - segLo) : 1; }
       const qx = ax + dx * t, qy = ay + dy * t;
       const d = Math.hypot(px - qx, py - qy);
-      if (d < bestDist) {
-        bestDist = d;
-        bestArc = cum[i - 1] + (cum[i] - cum[i - 1]) * t;
-      }
+      if (d < bestD) { bestD = d; bestArc = arc; }
     }
-    return { dist: bestDist, arc: bestArc, point: pointAtArc(path, cum, bestArc) };
+    if (bestD === Infinity) return null;
+    return { dist: bestD, arc: bestArc };
+  }
+  // 왕복 노선은 가는 길/오는 길이 붙어 있어서, 직전 위치(preferArc) 주변을 우선해 방향을 헷갈리지 않게 한다
+  function nearestOnPathPreferred(path, cum, total, lat, lng, preferArc) {
+    const g = nearestOnPathRange(path, cum, lat, lng, 0, total);
+    if (preferArc === null || preferArc === undefined) return g;
+    const p = nearestOnPathRange(path, cum, lat, lng, Math.max(0, preferArc - 700), Math.min(total, preferArc + 700));
+    if (p && (!g || p.dist <= g.dist + 40)) return p;
+    return g;
+  }
+  // [fromArc, toArc] 구간의 폴리라인 조각
+  function subPath(path, cum, fromArc, toArc) {
+    const out = [];
+    const n = path.length;
+    if (n === 0) return out;
+    const total = cum[n - 1];
+    fromArc = Math.max(0, Math.min(total, fromArc));
+    toArc = Math.max(0, Math.min(total, toArc));
+    if (toArc <= fromArc) return out;
+    out.push(pointAtArc(path, cum, fromArc));
+    for (let i = 1; i < n - 1; i++) {
+      if (cum[i] > fromArc && cum[i] < toArc) out.push(path[i]);
+    }
+    out.push(pointAtArc(path, cum, toArc));
+    return out;
+  }
+  function resamplePath(path, cum, step) {
+    const total = cum[cum.length - 1];
+    const pts = [];
+    if (total <= 0) return pts;
+    const n = Math.max(2, Math.floor(total / step) + 1);
+    let j = 0;
+    for (let k = 0; k < n; k++) {
+      const arc = Math.min(total, k * total / (n - 1));
+      while (j < cum.length - 2 && cum[j + 1] < arc) j++;
+      const seg = cum[j + 1] - cum[j];
+      const t = seg > 0 ? (arc - cum[j]) / seg : 0;
+      const a = path[j], b = path[j + 1];
+      pts.push({ arc: arc, lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
+    }
+    return pts;
+  }
+  function headingAtArc(rt, arc) {
+    const a = Math.max(0, arc - 10), b = Math.min(rt.totalLen, arc + 10);
+    if (b - a < 1) return 0;
+    const p1 = pointAtArc(rt.pts, rt.cum, a), p2 = pointAtArc(rt.pts, rt.cum, b);
+    if (haversineM(p1.lat, p1.lng, p2.lat, p2.lng) < 0.5) return 0;
+    return bearingDeg(p1.lat, p1.lng, p2.lat, p2.lng);
   }
 
-  /* ── 4. 노선 데이터 준비 (정류장 좌표·노선 위 거리) ── */
-  function buildRuntime(r) {
-    const rp = ROAD_PATHS[r.id];
-    const upPath = rp.up.map(function (c) { return { lat: c[0], lng: c[1] }; });
-    const downPath = rp.down.map(function (c) { return { lat: c[0], lng: c[1] }; });
-    const upCum = cumulative(upPath);
-    const downCum = cumulative(downPath);
-    const upLen = upCum[upCum.length - 1];
-    const tripPath = upPath.concat(downPath.slice(1));
-    const tripCum = cumulative(tripPath);
-    const totalLen = tripCum[tripCum.length - 1];
+  /* ── 4. 회전 안내 지점 추출 (공식 노선형상 기반) ── */
+  function makeManeuver(arc, ang) {
+    const a = Math.abs(ang);
+    let kind = "curve";
+    if (a >= 125) kind = "uturn";
+    else if (a >= 65) kind = "turn";
+    return {
+      arc: arc,
+      ang: ang,
+      kind: kind,
+      dir: a >= 125 ? null : (ang > 0 ? "right" : "left"),
+      turnaround: false
+    };
+  }
+  function extractManeuvers(path, cum, turnArc, hasDown) {
+    const total = cum[cum.length - 1];
+    const out = [];
+    if (total < 60) return out;
+    const pts = resamplePath(path, cum, 25);
+    const n = pts.length;
+    const deltas = new Array(n);
+    for (let k = 0; k < n; k++) deltas[k] = 0;
+    for (let k = 1; k < n - 1; k++) {
+      const b1 = bearingDeg(pts[k - 1].lat, pts[k - 1].lng, pts[k].lat, pts[k].lng);
+      const b2 = bearingDeg(pts[k].lat, pts[k].lng, pts[k + 1].lat, pts[k + 1].lng);
+      deltas[k] = normAngle(b2 - b1);
+    }
+    const raw = [];
+    let k = 0;
+    while (k < n) {
+      if (Math.abs(deltas[k]) >= 8) {
+        const sign = deltas[k] > 0 ? 1 : -1;
+        let tot = 0, wsum = 0, warc = 0;
+        while (k < n && Math.abs(deltas[k]) >= 8 && (deltas[k] > 0 ? 1 : -1) === sign) {
+          const w = Math.abs(deltas[k]);
+          tot += deltas[k]; wsum += w; warc += pts[k].arc * w; k++;
+        }
+        if (Math.abs(tot) >= 30) raw.push({ arc: warc / wsum, ang: tot });
+      } else {
+        k++;
+      }
+    }
+    const merged = [];
+    for (let i = 0; i < raw.length; i++) {
+      const m = raw[i];
+      const last = merged.length ? merged[merged.length - 1] : null;
+      if (last && Math.abs(m.arc - last.arc) < 50) {
+        const w = Math.abs(last.ang) + Math.abs(m.ang);
+        last.arc = (last.arc * Math.abs(last.ang) + m.arc * Math.abs(m.ang)) / (w || 1);
+        last.ang += m.ang;
+      } else {
+        merged.push({ arc: m.arc, ang: m.ang });
+      }
+    }
+    for (let i = 0; i < merged.length; i++) {
+      const m = merged[i];
+      if (Math.abs(m.ang) < 30) continue;
+      if (m.arc < 25 || m.arc > total - 15) continue;
+      out.push(makeManeuver(m.arc, m.ang));
+    }
+    // 회차지: 공식 형상에 유턴이 뚜렷하지 않아도 회차 지점에 "유턴/회차" 안내를 넣는다
+    if (hasDown && turnArc !== null && isFinite(turnArc)) {
+      let near = null, closeIdx = -1;
+      for (let i = 0; i < out.length; i++) {
+        if (out[i].kind === "uturn" && Math.abs(out[i].arc - turnArc) <= 220) near = out[i];
+        if (Math.abs(out[i].arc - turnArc) < 80) closeIdx = i;
+      }
+      if (near) {
+        near.turnaround = true;
+      } else {
+        const u = makeManeuver(turnArc, 180);
+        u.turnaround = true;
+        if (closeIdx >= 0) out[closeIdx] = u; else out.push(u);
+      }
+    }
+    out.sort(function (a, b) { return a.arc - b.arc; });
+    return out;
+  }
+  function maneuverLabel(m) {
+    if (!m) return "직진";
+    if (m.kind === "uturn") return "유턴/회차";
+    if (m.kind === "curve") return (m.dir === "right" ? "오른쪽" : "왼쪽") + " 급커브";
+    return m.dir === "right" ? "우회전" : "좌회전";
+  }
+  function maneuverArrow(m) {
+    if (!m) return "⬆";
+    if (m.kind === "uturn") return "↩";
+    if (m.kind === "curve") return m.dir === "right" ? "⤷" : "⤶";
+    return m.dir === "right" ? "➡" : "⬅";
+  }
 
-    const stops = r.stops;
+  /* ── 5. 노선 데이터 변환 · 런타임 ─────────── */
+  function normalizeRoute(raw, cand) {
+    const stops = [];
+    const srcStops = Array.isArray(raw.stops) ? raw.stops : [];
+    for (let i = 0; i < srcStops.length; i++) {
+      const s = srcStops[i];
+      const lat = Number(s.lat), lng = Number(s.lng);
+      if (!isFinite(lat) || !isFinite(lng)) continue;
+      stops.push({
+        seq: Number(s.seq) || (i + 1),
+        id: s.id !== null && s.id !== undefined ? String(s.id) : "",
+        name: String(s.name || ""),
+        lat: lat, lng: lng,
+        turn: !!s.turn
+      });
+    }
+    if (stops.length < 2) throw new Error("정류장 정보가 부족해요");
+    stops.sort(function (a, b) { return a.seq - b.seq; });
+    for (let i = 0; i < stops.length; i++) stops[i].seq = i + 1;
+    const line = [];
+    if (Array.isArray(raw.line)) {
+      for (let i = 0; i < raw.line.length; i++) {
+        const p = raw.line[i];
+        if (Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) line.push([Number(p[0]), Number(p[1])]);
+      }
+    }
+    const num = String(raw.num || "").trim() || String(cand.routeNo || "").trim() || "노선";
+    return {
+      key: routeKeyOf(cand),
+      source: String(raw.source || cand.source || ""),
+      routeId: String(raw.routeId || cand.routeId || ""),
+      cityCode: cand.cityCode ? String(cand.cityCode) : null,
+      num: num,
+      kind: String(raw.kind || cand.kind || ""),
+      from: String(raw.from || cand.from || ""),
+      to: String(raw.to || cand.to || ""),
+      first: String(raw.first || ""),
+      last: String(raw.last || ""),
+      interval: String(raw.interval || ""),
+      lineSource: raw.lineSource ? String(raw.lineSource) : "",
+      stops: stops,
+      line: line,
+      savedAt: Date.now()
+    };
+  }
+  function findTurnIdx(stops, stopArc, totalLen) {
     const N = stops.length;
-    const turn = r.turnIdx;
-    const coords = new Array(N);
-    const legArc = new Array(N);
-    const known = new Array(N);
-
-    function fillLeg(lo, hi, path, cum) {
-      const legLen = cum[cum.length - 1];
-      const knownIdx = [];
-      for (let i = lo; i <= hi; i++) {
+    for (let i = 1; i < N - 1; i++) {
+      if (stops[i].turn) return i;
+    }
+    const dEnds = haversineM(stops[0].lat, stops[0].lng, stops[N - 1].lat, stops[N - 1].lng);
+    if (stops[N - 1].turn || dEnds > 250) return N - 1; // 편도 노선
+    // 왕복인데 turn 표시가 없으면: 선 위 중간 지점(절반 거리)에 가장 가까운 정류장
+    let bestI = Math.floor(N / 2), bestD = Infinity;
+    for (let i = 1; i < N - 1; i++) {
+      const d = Math.abs(stopArc[i] - totalLen / 2);
+      if (d < bestD) { bestD = d; bestI = i; }
+    }
+    return bestI;
+  }
+  function buildRuntime(route) {
+    const stops = route.stops;
+    const N = stops.length;
+    const pts = [];
+    const line = Array.isArray(route.line) ? route.line : [];
+    for (let i = 0; i < line.length; i++) {
+      const p = line[i];
+      if (!p || !isFinite(p[0]) || !isFinite(p[1])) continue;
+      const prev = pts.length ? pts[pts.length - 1] : null;
+      if (prev && haversineM(prev.lat, prev.lng, p[0], p[1]) < 0.5) continue;
+      pts.push({ lat: p[0], lng: p[1] });
+    }
+    let lineSynthetic = false;
+    if (pts.length < 2) {
+      lineSynthetic = true;
+      for (let i = 0; i < N; i++) {
         const s = stops[i];
-        if (s.lat !== undefined && s.lat !== null && s.lng !== undefined && s.lng !== null) {
-          const n = nearestOnPath(path, cum, s.lat, s.lng);
-          coords[i] = { lat: s.lat, lng: s.lng };
-          legArc[i] = n.arc;
-          known[i] = true;
-          knownIdx.push(i);
-        }
+        const prev = pts.length ? pts[pts.length - 1] : null;
+        if (prev && haversineM(prev.lat, prev.lng, s.lat, s.lng) < 0.5) continue;
+        pts.push({ lat: Number(s.lat), lng: Number(s.lng) });
       }
-      for (let i = lo; i <= hi; i++) {
-        if (known[i]) continue;
-        let prev = null, next = null;
-        for (let k = 0; k < knownIdx.length; k++) {
-          const ki = knownIdx[k];
-          if (ki < i) prev = ki;
-          else if (ki > i) { next = ki; break; }
-        }
-        let arc;
-        if (prev !== null && next !== null) {
-          arc = legArc[prev] + (legArc[next] - legArc[prev]) * ((i - prev) / (next - prev));
-        } else if (prev !== null) {
-          arc = legArc[prev] + (legLen - legArc[prev]) * ((i - prev) / (hi - prev + 1));
-        } else if (next !== null) {
-          arc = legArc[next] * (1 - (next - i) / (next - lo + 1));
-        } else {
-          arc = legLen * ((i - lo) / (hi - lo + 1));
-        }
-        if (arc < 0) arc = 0; else if (arc > legLen) arc = legLen;
-        legArc[i] = arc;
-        coords[i] = pointAtArc(path, cum, arc);
-      }
+      if (pts.length < 2) throw new Error("노선 선을 만들 수 없어요");
     }
-    fillLeg(0, turn, upPath, upCum);
-    fillLeg(turn, N - 1, downPath, downCum);
+    const cum = cumulative(pts);
+    const totalLen = cum[cum.length - 1];
 
-    // 전체 왕복(trip) 기준 거리 — 정류장 순서대로 단조 증가하게 보정
+    // 정류장 → 선 위 거리: 앞 정류장 이후 구간에서 순서대로 찾는다
     const stopArc = new Array(N);
-    for (let i = 0; i <= turn; i++) stopArc[i] = Math.min(upLen, legArc[i]);
-    for (let i = turn; i < N; i++) stopArc[i] = Math.min(totalLen, upLen + legArc[i]);
-    for (let i = 1; i < N; i++) {
-      if (stopArc[i] < stopArc[i - 1] + 0.5) stopArc[i] = stopArc[i - 1] + 0.5;
+    const stopDist = new Array(N);
+    let prevArc = 0;
+    for (let i = 0; i < N; i++) {
+      const s = stops[i];
+      const lat = Number(s.lat), lng = Number(s.lng);
+      if (!isFinite(lat) || !isFinite(lng)) {
+        stopArc[i] = Math.min(totalLen, prevArc); stopDist[i] = 0; continue;
+      }
+      let best = nearestOnPathRange(pts, cum, lat, lng, Math.max(0, prevArc - 15), Math.min(totalLen, prevArc + 4000));
+      if (!best || best.dist > 400) {
+        const g = nearestOnPathRange(pts, cum, lat, lng, Math.max(0, prevArc - 15), totalLen);
+        if (g && (!best || g.dist < best.dist)) best = g;
+      }
+      let arc = best ? best.arc : prevArc;
+      if (arc < prevArc) arc = prevArc;
+      stopArc[i] = Math.min(totalLen, arc);
+      stopDist[i] = best ? best.dist : 0;
+      prevArc = stopArc[i];
     }
-    for (let i = 0; i < N; i++) if (stopArc[i] > totalLen) stopArc[i] = totalLen;
+
+    const turnIdx = findTurnIdx(stops, stopArc, totalLen);
+    const turnArc = stopArc[turnIdx];
+    const hasDown = turnIdx < N - 1 && (totalLen - turnArc) > 120;
+    const upLen = hasDown ? turnArc : totalLen;
+
+    const coords = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const s = stops[i];
+      coords[i] = { lat: Number(s.lat), lng: Number(s.lng) };
+    }
+    const maneuvers = extractManeuvers(pts, cum, hasDown ? turnArc : null, hasDown);
 
     return {
-      route: r,
-      upPath: upPath,
-      downPath: downPath,
-      upCum: upCum,
-      downCum: downCum,
-      upLen: upLen,
-      tripPath: tripPath,
-      tripCum: tripCum,
+      route: route,
+      pts: pts,
+      cum: cum,
       totalLen: totalLen,
+      stops: stops,
+      stopArc: stopArc,
+      stopDist: stopDist,
       coords: coords,
-      stopArc: stopArc
+      turnIdx: turnIdx,
+      turnArc: turnArc,
+      hasDown: hasDown,
+      upLen: upLen,
+      maneuvers: maneuvers,
+      lineSynthetic: lineSynthetic
     };
   }
 
-  /* ── 5. 상태 ─────────────────────────────── */
+  /* ── 6. 실시간 내비 안내 계산 ─────────────── */
+  function computeGuidance(rt, arc) {
+    const stops = rt.stops;
+    const N = stops.length;
+    let man = null, manDist = Infinity;
+    for (let i = 0; i < rt.maneuvers.length; i++) {
+      const m = rt.maneuvers[i];
+      if (m.arc > arc + 12) { man = m; manDist = m.arc - arc; break; }
+    }
+    let nextIdx = -1;
+    for (let i = 0; i < N; i++) {
+      if (rt.stopArc[i] > arc + 10) { nextIdx = i; break; }
+    }
+    let stopText;
+    let nextStopDist = Infinity;
+    if (nextIdx >= 0) {
+      nextStopDist = Math.max(0, rt.stopArc[nextIdx] - arc);
+      stopText = "다음 정류장: " + stops[nextIdx].name + " (약 " + fmtDist(nextStopDist) + ")";
+    } else {
+      stopText = "다음 정류장 없음 · 구간 끝";
+    }
+    let remainText;
+    if (rt.hasDown && arc < rt.turnArc - 5) {
+      const n = Math.max(0, rt.turnIdx - (nextIdx >= 0 ? nextIdx : rt.turnIdx) + 1);
+      remainText = "회차지까지 " + n + "정류장 · " + stops[rt.turnIdx].name;
+    } else {
+      const n = nextIdx >= 0 ? Math.max(0, (N - 1) - nextIdx + 1) : 0;
+      remainText = "종점까지 " + n + "정류장 · " + stops[N - 1].name;
+    }
+    let arrow = "⬆", tone = "straight", main = "직진", detail = "";
+    if (man) {
+      const label = maneuverLabel(man);
+      if (manDist <= 900) {
+        main = (manDist <= 25 ? "잠시 후 " : "약 " + fmtDistShort(manDist) + " 앞 ") + label;
+      } else {
+        main = "직진";
+        detail = "다음 " + label + "까지 " + fmtDist(manDist);
+      }
+      arrow = maneuverArrow(man);
+      tone = man.kind === "uturn" ? "uturn" : (man.kind === "curve" ? "curve" : "turn");
+    } else {
+      detail = "남은 회전 안내 없음";
+    }
+    return {
+      arrow: arrow,
+      tone: tone,
+      main: main,
+      detail: detail,
+      stopText: stopText,
+      remainText: remainText,
+      man: man,
+      manDist: manDist,
+      nextIdx: nextIdx,
+      nextStopDist: nextStopDist
+    };
+  }
+
+  /* ── 7. 상태 ─────────────────────────────── */
   const state = {
+    savedRoutes: [],
     runtime: {},
     rt: null,
-    routeId: null,
+    routeKey: null,
     segMode: "all",
     speed: "normal",
     filterMode: "all",
@@ -771,10 +1207,15 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     popupOpenedAt: 0,
     map: null,
     ready: false,
-    overlays: { polylines: [], bus: null, me: null, popup: null },
+    overlays: { polylines: [], bus: null, busEl: null, popup: null },
     stopMarks: [],
-    preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0 },
-    gps: { active: false, watchId: null, follow: true, lat: null, lng: null, gotFix: false, text: "", warn: false },
+    preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0, lastBanner: 0 },
+    gps: { active: false, watchId: null, follow: true, lat: null, lng: null, acc: null, arc: null, offDist: 0, heading: null, gotFix: false, text: "", warn: false },
+    search: { seq: 0, busy: false, candidates: [], errors: [], loadingKey: null, lastNo: "" },
+    tts: false,
+    spoken: {},
+    spokenCount: 0,
+    lastSpeakAt: 0,
     msg: "",
     msgWarn: false,
     msgUntil: 0,
@@ -782,7 +1223,36 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     loadingKey: false
   };
 
-  /* ── 6. 키 관리 ──────────────────────────── */
+  /* ── 8. 저장 (내 노선) ────────────────────── */
+  function isValidRoute(r) {
+    return !!(r && typeof r === "object" && r.key && Array.isArray(r.stops) && r.stops.length >= 2 && Array.isArray(r.line));
+  }
+  function loadSavedRoutes() {
+    let arr = [];
+    try {
+      const raw = localStorage.getItem(LS_ROUTES);
+      if (raw) {
+        const j = JSON.parse(raw);
+        if (Array.isArray(j)) arr = j.filter(isValidRoute);
+      }
+    } catch (e) { arr = []; }
+    const seen = {};
+    return arr.filter(function (r) {
+      if (seen[r.key]) return false;
+      seen[r.key] = true;
+      return true;
+    });
+  }
+  function saveRoutes() {
+    try {
+      localStorage.setItem(LS_ROUTES, JSON.stringify(state.savedRoutes));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* ── 9. 카카오 키 관리 ────────────────────── */
   function isPlaceholderKey(k) {
     if (!k) return true;
     const t = String(k).trim();
@@ -795,7 +1265,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     let saved = "";
     try { saved = (localStorage.getItem(LS_KEY) || "").trim(); } catch (e) {}
     if (saved && !isPlaceholderKey(saved)) return saved;
-    let constKey = (typeof KAKAO_JS_KEY === "string" ? KAKAO_JS_KEY : "").trim();
+    const constKey = (typeof KAKAO_JS_KEY === "string" ? KAKAO_JS_KEY : "").trim();
     if (constKey && !isPlaceholderKey(constKey)) return constKey;
     return "";
   }
@@ -837,13 +1307,13 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     });
   }
 
-  /* ── 7. 상태 표시 · 토스트 ────────────────── */
+  /* ── 10. 상태 표시 · 토스트 · 음성 ─────────── */
   function showToast(msg) {
     const t = $("toast");
     t.textContent = msg;
     t.classList.add("show");
     if (state.toastTimer) clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+    state.toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
   }
   function setMsg(text, warn, ms) {
     state.msg = text;
@@ -861,7 +1331,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     } else if (state.preview.playing && state.rt) {
       const r = state.rt.route;
       text = "🚌 미리보기 · " + SPEEDS[state.speed].label + " · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
-      if (!state.preview.follow) text += " · 🎯 를 누르면 다시 따라가요";
+      if (!state.preview.follow) text += " · 🎯 내 위치로 누르면 다시 따라가요";
     } else if (state.msg && Date.now() < state.msgUntil) {
       text = state.msg;
       warn = !!state.msgWarn;
@@ -876,8 +1346,65 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     chip.classList.toggle("warn", warn);
     chip.classList.remove("hidden");
   }
+  function speak(text) {
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance === "undefined") return;
+    const now = Date.now();
+    if (now - state.lastSpeakAt < 600) return;
+    state.lastSpeakAt = now;
+    try {
+      const u = new window.SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR";
+      u.rate = 1.05;
+      u.pitch = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function maybeAnnounce(gu) {
+    if (!state.tts || !state.gps.active) return;
+    if (gu.man && gu.manDist <= 220 && gu.manDist > 20) {
+      const k = "m:" + Math.round(gu.man.arc) + ":" + state.routeKey;
+      if (!state.spoken[k]) {
+        state.spoken[k] = 1;
+        const rounded = Math.max(50, Math.round(gu.manDist / 50) * 50);
+        speak("약 " + rounded + "미터 앞 " + maneuverLabel(gu.man) + "입니다.");
+        return;
+      }
+    }
+    if (gu.nextIdx >= 0 && gu.nextStopDist <= 90 && gu.nextStopDist > 3) {
+      const k = "s:" + gu.nextIdx + ":" + state.routeKey;
+      if (!state.spoken[k]) {
+        state.spoken[k] = 1;
+        const nm = state.rt.route.stops[gu.nextIdx].name.replace(/\./g, " ");
+        speak("곧 " + nm + " 정류장입니다.");
+      }
+    }
+  }
+  function syncTtsButton() {
+    const b = $("ttsBtn");
+    b.classList.toggle("on", state.tts);
+    b.setAttribute("aria-pressed", state.tts ? "true" : "false");
+    b.textContent = state.tts ? "🔊 소리" : "🔇 소리";
+    b.setAttribute("aria-label", state.tts ? "음성 안내 끄기" : "음성 안내 켜기");
+  }
+  function toggleTts() {
+    if (!state.tts) {
+      if (!("speechSynthesis" in window)) {
+        showToast("이 브라우저는 음성 안내를 지원하지 않아요");
+        return;
+      }
+      state.tts = true;
+      setPref(LS + "tts", "1");
+      syncTtsButton();
+      speak("음성 안내를 켰습니다. GPS 주행 중에 회전과 정류장을 안내해 드려요.");
+    } else {
+      state.tts = false;
+      setPref(LS + "tts", "0");
+      syncTtsButton();
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
 
-  /* ── 8. 지도 · 오버레이 ───────────────────── */
+  /* ── 11. 지도 · 오버레이 ──────────────────── */
   function latLngOf(p) { return new window.kakao.maps.LatLng(p.lat, p.lng); }
   function preventMapEvent() {
     try {
@@ -885,21 +1412,19 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       if (ev && typeof ev.preventMap === "function") ev.preventMap();
     } catch (e) {}
   }
-
   function updateZoomClass() {
     if (!state.ready) return;
     document.body.classList.toggle("zoom-detail", state.map.getLevel() <= 4);
   }
   function onUserDragStart() {
-    if (state.preview.playing && state.preview.follow) {
-      state.preview.follow = false;
-      syncStatus();
-    }
-    if (state.gps.active && state.gps.follow) state.gps.follow = false;
+    let changed = false;
+    if (state.preview.playing && state.preview.follow) { state.preview.follow = false; changed = true; }
+    if (state.gps.active && state.gps.follow) { state.gps.follow = false; changed = true; }
     if (state.popupIdx !== null) {
       state.popupIdx = null;
       updatePopup();
     }
+    if (changed) { syncFollowUI(); syncStatus(); }
   }
   function clearRouteOverlays() {
     state.overlays.polylines.forEach(function (pl) { try { pl.setMap(null); } catch (e) {} });
@@ -907,28 +1432,53 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     state.stopMarks.forEach(function (m) { try { m.ov.setMap(null); } catch (e) {} });
     state.stopMarks = [];
     if (state.overlays.bus) { try { state.overlays.bus.setMap(null); } catch (e) {} state.overlays.bus = null; }
-    if (state.overlays.me) { try { state.overlays.me.setMap(null); } catch (e) {} state.overlays.me = null; }
+    state.overlays.busEl = null;
     if (state.overlays.popup) { try { state.overlays.popup.setMap(null); } catch (e) {} state.overlays.popup = null; }
+  }
+  // 버스 아이콘 마커 하나만 사용한다 (GPS 모드에서는 이 아이콘이 곧 내 위치)
+  function placeBus(p, heading, mode) {
+    const o = state.overlays;
+    if (!o.bus || !o.busEl) return;
+    try { o.bus.setPosition(new window.kakao.maps.LatLng(p.lat, p.lng)); } catch (e) {}
+    const el = o.busEl;
+    el.classList.toggle("gps", mode === "gps");
+    el.classList.toggle("sim", mode === "sim");
+    el.classList.toggle("idle", mode === "idle");
+    if (heading !== null && heading !== undefined && isFinite(heading)) {
+      let h = Math.round(heading) % 360;
+      if (h < 0) h += 360;
+      el.style.setProperty("--hdg", h + "deg");
+    }
+  }
+  function setBusToCurrentStop() {
+    if (!state.rt) return;
+    if (state.gps.active || state.preview.playing) return;
+    const rt = state.rt, c = rt.coords[state.currentIdx];
+    placeBus(c, headingAtArc(rt, rt.stopArc[state.currentIdx] || 0), "idle");
   }
   function renderRouteOverlays() {
     clearRouteOverlays();
     const rt = state.rt, r = rt.route, map = state.map, K = window.kakao.maps;
-    const upLLs = rt.upPath.map(latLngOf);
-    const downLLs = rt.downPath.map(latLngOf);
+    const upPath = rt.hasDown ? subPath(rt.pts, rt.cum, 0, rt.upLen) : rt.pts.slice();
+    const downPath = rt.hasDown ? subPath(rt.pts, rt.cum, rt.upLen, rt.totalLen) : [];
     function addPoly(path, opts) {
-      const pl = new K.Polyline(Object.assign({ map: map, path: path }, opts));
+      if (path.length < 2) return;
+      const pl = new K.Polyline(Object.assign({ map: map, path: path.map(latLngOf) }, opts));
       state.overlays.polylines.push(pl);
     }
     // 상행: 흰 테두리 + 얇은 청록 실선 / 하행: 흰 테두리 + 얇은 초록 점선
-    addPoly(upLLs, { strokeWeight: 7, strokeColor: "#FFFFFF", strokeOpacity: 0.95, strokeStyle: "solid", zIndex: 1 });
-    addPoly(upLLs, { strokeWeight: 3.4, strokeColor: "#0099B8", strokeOpacity: 1, strokeStyle: "solid", zIndex: 2 });
-    addPoly(downLLs, { strokeWeight: 6.5, strokeColor: "#FFFFFF", strokeOpacity: 0.9, strokeStyle: "solid", zIndex: 1 });
-    addPoly(downLLs, { strokeWeight: 3, strokeColor: "#059669", strokeOpacity: 1, strokeStyle: "shortdash", zIndex: 2 });
+    addPoly(upPath, { strokeWeight: 7, strokeColor: "#FFFFFF", strokeOpacity: 0.95, strokeStyle: "solid", zIndex: 1 });
+    addPoly(upPath, { strokeWeight: 3.4, strokeColor: "#0099B8", strokeOpacity: 1, strokeStyle: "solid", zIndex: 2 });
+    if (downPath.length > 1) {
+      addPoly(downPath, { strokeWeight: 6.5, strokeColor: "#FFFFFF", strokeOpacity: 0.9, strokeStyle: "solid", zIndex: 1 });
+      addPoly(downPath, { strokeWeight: 3, strokeColor: "#059669", strokeOpacity: 1, strokeStyle: "shortdash", zIndex: 2 });
+    }
 
     state.stopMarks = [];
     r.stops.forEach(function (s, i) {
       const c = rt.coords[i];
-      const leg = i < r.turnIdx ? "up" : (i === r.turnIdx ? "turn" : "down");
+      const ph = phaseOf(rt, i);
+      const leg = ph.leg;
       const el = document.createElement("div");
       el.className = "stop-mark " + leg;
       const dot = document.createElement("span");
@@ -956,29 +1506,27 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       state.stopMarks.push({ el: el, ov: ov });
     });
 
+    // 단일 버스 아이콘 마커 (GPS 위치 겸 주행 아이콘)
     const busEl = document.createElement("div");
-    busEl.className = "bus-pin";
-    busEl.textContent = "🚌";
+    busEl.className = "bus-pin idle";
+    busEl.innerHTML = '<span class="bus-head"></span><span class="bus-ic">🚌</span>';
     const bc = rt.coords[state.currentIdx];
+    state.overlays.busEl = busEl;
     state.overlays.bus = new K.CustomOverlay({
       map: map,
       position: new K.LatLng(bc.lat, bc.lng),
       content: busEl,
       xAnchor: 0.5,
-      yAnchor: 0.55,
+      yAnchor: 0.5,
       zIndex: 15
     });
-  }
-  function setBusToCurrentStop() {
-    if (!state.overlays.bus || !state.rt) return;
-    const c = state.rt.coords[state.currentIdx];
-    state.overlays.bus.setPosition(new window.kakao.maps.LatLng(c.lat, c.lng));
+    placeBus(bc, headingAtArc(rt, rt.stopArc[state.currentIdx] || 0), "idle");
   }
   function updateStopStates() {
     if (!state.rt) return;
     const rng = currentRange();
     const next = nextIdxOf();
-    const turn = state.rt.route.turnIdx;
+    const turn = state.rt.turnIdx;
     for (let i = 0; i < state.stopMarks.length; i++) {
       const m = state.stopMarks[i];
       const isCur = i === state.currentIdx;
@@ -999,17 +1547,17 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     }
     if (state.popupIdx === null || !state.ready || !state.rt) return;
     const rt = state.rt, r = rt.route, idx = state.popupIdx;
-    const s = r.stops[idx], c = rt.coords[idx], ph = phaseOf(r, idx);
-    const memo = getPref(noteKey(r.id, idx), "");
+    const s = r.stops[idx], c = rt.coords[idx], ph = phaseOf(rt, idx);
+    const memo = getPref(noteKey(r.key, idx), "");
     const el = document.createElement("div");
     el.className = "stop-popup";
-    const idTxt = s.id && s.id !== "—" ? "정류장 ID " + s.id : "미정차 정류장";
+    const idTxt = s.id && s.id !== "—" ? "정류장 ID " + s.id : "정류장 ID 없음";
     el.innerHTML =
       '<div class="sp-top"><span class="sp-num ' + ph.leg + '">' + (idx + 1) + '번</span>' +
       '<span class="sp-phase">' + ph.label + '</span>' +
       '<button type="button" class="sp-close" aria-label="정류장 정보 닫기">✕</button></div>' +
       '<div class="sp-name">' + esc(s.name) + '</div>' +
-      '<div class="sp-id">' + esc(idTxt) + (s.lat ? " · GPS 좌표 있음" : " · 도로 선 기준 위치") + '</div>' +
+      '<div class="sp-id">' + esc(idTxt) + '</div>' +
       (memo ? '<div class="sp-memo">메모: ' + esc(memo) + '</div>' : '') +
       '<button type="button" class="sp-btn">' + (memo ? "메모 수정" : "이 정류장 메모 쓰기") + '</button>';
     el.addEventListener("click", function (ev) { ev.stopPropagation(); preventMapEvent(); });
@@ -1042,14 +1590,14 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     });
   }
 
-  /* ── 9. 구간·구간 거리 도우미 ─────────────── */
+  /* ── 12. 구간 도우미 ──────────────────────── */
   function normalizeSeg(v) {
     return (v === "up" || v === "down" || v === "all") ? v : "all";
   }
   function getRangeFor(rt, seg) {
-    const N = rt.route.stops.length, turn = rt.route.turnIdx;
+    const N = rt.stops.length, turn = rt.turnIdx;
     if (seg === "up") return { from: 0, to: turn };
-    if (seg === "down") return { from: turn, to: N - 1 };
+    if (seg === "down" && rt.hasDown) return { from: turn, to: N - 1 };
     return { from: 0, to: N - 1 };
   }
   function currentRange() { return getRangeFor(state.rt, state.segMode); }
@@ -1057,40 +1605,85 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     const rng = currentRange();
     return state.currentIdx < rng.to ? state.currentIdx + 1 : -1;
   }
-  function phaseOf(r, i) {
-    if (i === r.turnIdx) return { label: "회차지", cls: "b-turn", leg: "turn" };
-    if (i < r.turnIdx) return { label: "상행", cls: "b-up", leg: "up" };
+  function phaseOf(rt, i) {
+    if (!rt.hasDown) return { label: "운행", cls: "b-up", leg: "up" };
+    if (i === rt.turnIdx) return { label: "회차지", cls: "b-turn", leg: "turn" };
+    if (i < rt.turnIdx) return { label: "상행", cls: "b-up", leg: "up" };
     return { label: "하행", cls: "b-down", leg: "down" };
   }
+  function stopIdxAtArc(rt, arc, rng) {
+    let idx = rng.from;
+    for (let i = rng.from; i <= rng.to; i++) {
+      if (rt.stopArc[i] <= arc + 25) idx = i; else break;
+    }
+    return idx;
+  }
 
-  /* ── 10. 화면 그리기 ──────────────────────── */
-  function buildRouteTabs() {
+  /* ── 13. 내 노선 버튼(칩) 그리기 ───────────── */
+  function renderChips() {
     const box = $("routeTabs");
     box.innerHTML = "";
-    ROUTES.forEach(function (r) {
+    state.savedRoutes.forEach(function (r) {
+      const wrap = document.createElement("div");
+      wrap.className = "route-chip-wrap" + (r.key === state.routeKey ? " active" : "");
       const b = document.createElement("button");
       b.type = "button";
       b.className = "route-tab";
-      b.dataset.route = r.id;
+      b.dataset.route = r.key;
       b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", r.key === state.routeKey ? "true" : "false");
       b.textContent = r.num + "번";
-      b.addEventListener("click", function () {
-        if (!state.ready) return;
-        if (state.routeId !== r.id) openRoute(r.id, false);
-      });
-      box.appendChild(b);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "route-tab-del";
+      del.dataset.del = r.key;
+      del.setAttribute("aria-label", r.num + "번 노선 삭제");
+      del.textContent = "×";
+      wrap.appendChild(b);
+      wrap.appendChild(del);
+      box.appendChild(wrap);
     });
+    const add = document.createElement("button");
+    add.type = "button";
+    add.id = "addRouteBtn";
+    add.className = "route-tab add";
+    add.textContent = "＋ 노선 검색";
+    add.addEventListener("click", showHome);
+    box.appendChild(add);
   }
-  function syncRouteTabs() {
-    document.querySelectorAll("#routeTabs .route-tab").forEach(function (b) {
-      const on = b.dataset.route === state.routeId;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
+  function renderHomeChips() {
+    const box = $("homeChips");
+    box.innerHTML = "";
+    const empty = $("emptyCard");
+    if (!state.savedRoutes.length) {
+      empty.classList.remove("hidden");
+      return;
+    }
+    empty.classList.add("hidden");
+    state.savedRoutes.forEach(function (r) {
+      const row = document.createElement("div");
+      row.className = "home-chip-row" + (r.key === state.routeKey ? " active" : "");
+      const main = document.createElement("button");
+      main.type = "button";
+      main.className = "home-chip-main";
+      main.dataset.route = r.key;
+      main.innerHTML = '<span class="home-chip-num">' + esc(r.num) + '번</span>' +
+        '<span class="home-chip-sub">' + esc(r.from || "출발지 정보 없음") + ' ↔ ' + esc(r.to || "도착지 정보 없음") + '</span>';
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "route-tab-del";
+      del.dataset.del = r.key;
+      del.setAttribute("aria-label", r.num + "번 노선 삭제");
+      del.textContent = "×";
+      row.appendChild(main);
+      row.appendChild(del);
+      box.appendChild(row);
     });
   }
   function syncSegUI() {
     document.querySelectorAll("#segRow .chip").forEach(function (ch) {
       ch.classList.toggle("active", ch.dataset.seg === state.segMode);
+      if (ch.dataset.seg !== "all") ch.classList.toggle("hidden", !(state.rt && state.rt.hasDown));
     });
   }
   function syncSpeedUI() {
@@ -1102,21 +1695,35 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     const gb = $("gpsBtn");
     gb.classList.toggle("active", state.gps.active);
     gb.setAttribute("aria-pressed", state.gps.active ? "true" : "false");
-    gb.textContent = state.gps.active ? "📍 GPS 끄기" : "📍 GPS";
+    gb.setAttribute("aria-label", state.gps.active ? "GPS 끄기" : "GPS 내 위치");
   }
   function syncSimButton() {
     const sb = $("simBtn");
     sb.classList.toggle("playing", state.preview.playing);
     sb.textContent = state.preview.playing ? "■ 정지" : "▶ 미리보기";
   }
-  function updateTopBar() {
-    const r = state.rt.route;
-    $("topSub").textContent = r.num + "번 · " + r.from + " ↔ " + r.turn;
+  function syncFollowUI() {
+    const need = (state.gps.active && !state.gps.follow) || (state.preview.playing && !state.preview.follow);
+    $("recenterBtn").classList.toggle("need", !!need);
   }
+  function updateTopBar() {
+    if (!state.rt) return;
+    const r = state.rt.route;
+    $("topSub").textContent = r.num + "번 · " + (r.from || "") + (r.to ? " ↔ " + r.to : "");
+  }
+  function fmtInterval(v) {
+    const s = String(v || "").trim();
+    if (!s) return "정보 없음";
+    if (/^[0-9.]+$/.test(s)) return "약 " + s + "분";
+    return s;
+  }
+
+  /* ── 14. 화면 그리기 ──────────────────────── */
   function renderDrive() {
+    if (!state.rt) return;
     const rt = state.rt, r = rt.route, idx = state.currentIdx;
     const rng = currentRange();
-    const ph = phaseOf(r, idx);
+    const ph = phaseOf(rt, idx);
     const badge = $("phaseBadge");
     badge.textContent = ph.label;
     badge.className = "badge " + ph.cls;
@@ -1140,16 +1747,18 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       nb.textContent = "›";
       nb.setAttribute("aria-label", "다음 정류장");
     }
-    const memo = getPref(noteKey(r.id, idx), "");
+    const memo = getPref(noteKey(r.key, idx), "");
     const mi = $("memoInput");
     if (document.activeElement !== mi) mi.value = memo;
     $("memoSaved").textContent = memo ? "저장됨" : "";
+    const turnName = rt.hasDown ? (esc(r.stops[rt.turnIdx].name) + " (" + (rt.turnIdx + 1) + "번)") : "편도 (회차 없음)";
+    const srcNote = r.lineSource || (rt.lineSynthetic ? "정류장 연결(참고)" : "정보 없음");
     $("routeMeta").innerHTML =
-      '<div class="meta-item">유형<b>' + esc(r.kind) + '</b></div>' +
-      '<div class="meta-item">회차지<b>' + esc(r.turn) + ' (' + (r.turnIdx + 1) + '번)</b></div>' +
-      '<div class="meta-item">첫차 / 막차<b>' + esc(r.first) + ' / ' + esc(r.last) + '</b></div>' +
-      '<div class="meta-item">배차 간격<b>' + esc(r.interval) + '</b></div>' +
-      '<div class="meta-item wide">운수회사<b>' + esc(r.operator || "정보 없음") + '</b></div>';
+      '<div class="meta-item">유형<b>' + esc(r.kind || "정보 없음") + '</b></div>' +
+      '<div class="meta-item">회차지<b>' + turnName + '</b></div>' +
+      '<div class="meta-item">첫차 / 막차<b>' + esc(r.first || "—") + ' / ' + esc(r.last || "—") + '</b></div>' +
+      '<div class="meta-item">배차 간격<b>' + esc(fmtInterval(r.interval)) + '</b></div>' +
+      '<div class="meta-item wide">노선 데이터<b>' + esc(srcNote) + '</b></div>';
   }
   function renderList() {
     const rt = state.rt;
@@ -1162,7 +1771,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     for (let i = 0; i < r.stops.length; i++) {
       const s = r.stops[i];
       const inSeg = i >= rng.from && i <= rng.to;
-      const memo = getPref(noteKey(r.id, i), "");
+      const memo = getPref(noteKey(r.key, i), "");
       if (state.filterMode === "seg" && !inSeg) continue;
       if (state.filterMode === "memo" && !memo) continue;
       if (q && s.name.toLowerCase().indexOf(q) === -1 && String(s.id).indexOf(q) === -1 && String(i + 1).indexOf(q) === -1) continue;
@@ -1175,12 +1784,12 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     }
     const frag = document.createDocumentFragment();
     items.forEach(function (it) {
-      const ph = phaseOf(r, it.i);
+      const ph = phaseOf(rt, it.i);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "stop-row" + (it.i === state.currentIdx ? " cur" : "") + (!it.inSeg ? " row-dim" : "");
       btn.dataset.idx = String(it.i);
-      const idTxt = it.s.id && it.s.id !== "—" ? it.s.id : "미정차";
+      const idTxt = it.s.id ? it.s.id : "ID 없음";
       btn.innerHTML =
         '<span class="row-num ' + ph.leg + '">' + (it.i + 1) + '</span>' +
         '<span class="row-main">' +
@@ -1208,46 +1817,314 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     setTimeout(updateSheetH, 220);
   }
 
-  /* ── 11. 노선 열기 · 정류장 선택 ──────────── */
-  function pickInitialRoute() {
-    const saved = getPref(LS + "route", DEFAULT_ROUTE);
-    const ok = ROUTES.some(function (r) { return r.id === saved; });
-    return ok ? saved : DEFAULT_ROUTE;
+  /* ── 15. 내비 배너 ────────────────────────── */
+  function updateBanner() {
+    if (!state.rt) return;
+    const driving = state.gps.active || state.preview.playing;
+    if (!driving) return;
+    let arc = null, offDist = 0;
+    if (state.gps.active) { arc = state.gps.arc; offDist = state.gps.offDist || 0; }
+    else if (state.preview.playing) arc = state.preview.arc;
+    if (arc === null || arc === undefined) {
+      if (state.gps.active) {
+        $("nbArrow").textContent = "📍";
+        $("nbArrow").className = "nb-arrow tone-straight";
+        $("nbMain").textContent = "위치를 확인하는 중…";
+        $("nbDetail").textContent = "";
+        $("nbNextStop").textContent = "GPS 신호를 받으면 회전·정류장 안내를 시작해요";
+        $("nbRemain").textContent = "";
+        $("nbOff").classList.add("hidden");
+      }
+      return;
+    }
+    const gu = computeGuidance(state.rt, arc);
+    const arrow = $("nbArrow");
+    arrow.textContent = gu.arrow;
+    arrow.className = "nb-arrow tone-" + gu.tone;
+    $("nbMain").textContent = gu.main;
+    $("nbDetail").textContent = gu.detail || "";
+    $("nbNextStop").textContent = gu.stopText;
+    $("nbRemain").textContent = gu.remainText;
+    const off = $("nbOff");
+    if (state.gps.active && offDist > OFF_ROUTE_M) {
+      off.textContent = "⚠️ 노선에서 약 " + fmtDist(offDist) + " 벗어남";
+      off.classList.remove("hidden");
+    } else {
+      off.classList.add("hidden");
+    }
+    if (state.gps.active) maybeAnnounce(gu);
   }
-  function openRoute(id, initial) {
-    const rt = state.runtime[id];
-    if (!rt) return;
-    stopPreview(false);
+  function setDriveChrome() {
+    const driving = !!(state.rt && (state.gps.active || state.preview.playing));
+    $("navBanner").classList.toggle("hidden", !driving);
+    $("topBar").classList.toggle("hidden", driving || !state.rt);
+    if (driving) updateBanner();
+  }
+
+  /* ── 16. 홈(검색) 화면 ────────────────────── */
+  function showHome() {
+    if (state.preview.playing) stopPreview(false);
     if (state.gps.active) stopGps();
-    state.routeId = id;
-    setPref(LS + "route", id);
+    $("homeScreen").classList.remove("hidden");
+    $("homeCloseBtn").classList.toggle("hidden", !state.routeKey);
+    renderHomeChips();
+    renderChips();
+    syncStatus();
+  }
+  function closeHome() {
+    if (!state.routeKey) return;
+    $("homeScreen").classList.add("hidden");
+  }
+  function setSearchMsg(text, isErr) {
+    const m = $("searchMsg");
+    if (!text) { m.classList.add("hidden"); m.textContent = ""; return; }
+    m.textContent = text;
+    m.classList.toggle("err", !!isErr);
+    m.classList.remove("hidden");
+  }
+  function renderSearchResults() {
+    const box = $("searchResults");
+    const list = state.search.candidates || [];
+    if (state.search.busy && !list.length) {
+      box.innerHTML = '<div class="search-more">노선을 찾는 중…</div>';
+      return;
+    }
+    if (!list.length) { box.innerHTML = ""; return; }
+    const shown = list.slice(0, SEARCH_LIMIT);
+    const frag = document.createDocumentFragment();
+    shown.forEach(function (c) {
+      const key = routeKeyOf(c);
+      let saved = false;
+      for (let i = 0; i < state.savedRoutes.length; i++) if (state.savedRoutes[i].key === key) saved = true;
+      const loading = state.search.loadingKey === key;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cand-row" + (saved ? " saved" : "") + (loading ? " loading" : "");
+      btn.dataset.cand = key;
+      btn.disabled = !!state.search.loadingKey;
+      const srcName = c.source === "seoul" ? "서울" : (c.source === "gbis" ? "경기" : "전국");
+      btn.innerHTML =
+        '<span class="cand-badge src-' + esc(c.source || "") + '">' + esc(c.routeNo || "") + '</span>' +
+        '<span class="cand-main">' +
+          '<span class="cand-region">' + esc(srcName + (c.region ? " · " + c.region : "") + (c.kind ? " · " + c.kind : "")) + '</span>' +
+          '<span class="cand-dir">' + esc((c.from || "?") + " → " + (c.to || "?")) + '</span>' +
+        '</span>' +
+        '<span class="cand-side">' + (loading ? "불러오는 중…" : (saved ? "열기" : "추가")) + '</span>';
+      frag.appendChild(btn);
+    });
+    box.innerHTML = "";
+    box.appendChild(frag);
+    if (list.length > SEARCH_LIMIT) {
+      const more = document.createElement("div");
+      more.className = "search-more";
+      more.textContent = "상위 " + SEARCH_LIMIT + "개만 표시했어요 (총 " + list.length + "개) · 번호를 더 정확히 입력해 보세요";
+      box.appendChild(more);
+    }
+  }
+  function doRouteSearch() {
+    const no = ($("routeNoInput").value || "").trim();
+    if (!no) {
+      setSearchMsg("버스 번호를 입력해 주세요. 예) 201, 166-1", true);
+      $("routeNoInput").focus();
+      return;
+    }
+    if (!/^[0-9A-Za-z가-힣-]{1,12}$/.test(no)) {
+      setSearchMsg("버스 번호는 숫자·영문·한글·- 로 12자 이내로 입력해 주세요.", true);
+      return;
+    }
+    state.search.lastNo = no;
+    state.search.seq++;
+    const seq = state.search.seq;
+    state.search.busy = true;
+    state.search.candidates = [];
+    state.search.errors = [];
+    state.search.loadingKey = null;
+    $("routeSearchBtn").disabled = true;
+    $("routeSearchBtn").textContent = "검색 중…";
+    $("searchRetryBtn").classList.add("hidden");
+    setSearchMsg("");
+    renderSearchResults();
+    fetch(PROXY_BASE + "/api/search?no=" + encodeURIComponent(no))
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (j) { return { res: res, j: j }; });
+      })
+      .then(function (r) {
+        if (seq !== state.search.seq) return;
+        state.search.busy = false;
+        $("routeSearchBtn").disabled = false;
+        $("routeSearchBtn").textContent = "검색";
+        const j = r.j;
+        if (!j || !j.ok) {
+          state.search.candidates = [];
+          state.search.errors = ["서버 응답 오류"];
+          setSearchMsg("검색 서버에 연결하지 못했어요. 잠시 후 다시 눌러 주세요.", true);
+          $("searchRetryBtn").classList.remove("hidden");
+          renderSearchResults();
+          return;
+        }
+        state.search.candidates = Array.isArray(j.candidates) ? j.candidates : [];
+        state.search.errors = Array.isArray(j.errors) ? j.errors : [];
+        if (state.search.errors.length) {
+          setSearchMsg("일부 지역 응답이 지연됐어요. 잠시 후 다시 눌러 주세요.", true);
+          $("searchRetryBtn").classList.remove("hidden");
+        } else if (!state.search.candidates.length) {
+          setSearchMsg("‘" + no + "’ 버스 번호를 찾지 못했어요. 번호를 확인해 주세요.", true);
+        }
+        renderSearchResults();
+      })
+      .catch(function () {
+        if (seq !== state.search.seq) return;
+        state.search.busy = false;
+        state.search.loadingKey = null;
+        $("routeSearchBtn").disabled = false;
+        $("routeSearchBtn").textContent = "검색";
+        state.search.candidates = [];
+        state.search.errors = ["네트워크 오류"];
+        setSearchMsg("검색 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+        $("searchRetryBtn").classList.remove("hidden");
+        renderSearchResults();
+      });
+  }
+  function fetchRouteJson(cand) {
+    const u = PROXY_BASE + "/api/route?source=" + encodeURIComponent(cand.source) +
+      "&routeId=" + encodeURIComponent(cand.routeId) +
+      ((cand.source === "tago" && cand.cityCode) ? "&cityCode=" + encodeURIComponent(cand.cityCode) : "");
+    return fetch(u, { method: "GET" }).then(function (res) {
+      return res.text().then(function (txt) {
+        let j = null;
+        try { j = JSON.parse(txt); } catch (e) {}
+        if (!res.ok || !j || !j.ok) {
+          throw new Error((j && j.error) ? String(j.error) : ("HTTP " + res.status));
+        }
+        if (!Array.isArray(j.stops) || !j.stops.length) throw new Error("정류장 정보가 비어 있어요");
+        return j;
+      });
+    });
+  }
+  function addCandidate(cand) {
+    if (state.search.loadingKey) return;
+    const key = routeKeyOf(cand);
+    let existing = null;
+    for (let i = 0; i < state.savedRoutes.length; i++) if (state.savedRoutes[i].key === key) existing = state.savedRoutes[i];
+    if (existing) {
+      selectRoute(key);
+      showToast(existing.num + "번 노선으로 이동했어요");
+      return;
+    }
+    state.search.loadingKey = key;
+    setSearchMsg("");
+    $("searchRetryBtn").classList.add("hidden");
+    renderSearchResults();
+    fetchRouteJson(cand).then(function (raw) {
+      state.search.loadingKey = null;
+      let route;
+      try {
+        route = normalizeRoute(raw, cand);
+        if (!state.runtime[key]) state.runtime[key] = buildRuntime(route);
+      } catch (e) {
+        renderSearchResults();
+        setSearchMsg("노선 정보를 읽지 못했어요. 잠시 후 다시 눌러 주세요.", true);
+        $("searchRetryBtn").classList.remove("hidden");
+        return;
+      }
+      state.savedRoutes.push(route);
+      const savedOk = saveRoutes();
+      state.search.candidates = [];
+      renderSearchResults();
+      renderChips();
+      selectRoute(key);
+      if (savedOk) showToast(route.num + "번 노선을 추가했어요");
+      else showToast("저장 공간이 부족해 이번 화면에서만 임시로 유지돼요");
+    }).catch(function () {
+      state.search.loadingKey = null;
+      renderSearchResults();
+      setSearchMsg("노선 정보를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.", true);
+      $("searchRetryBtn").classList.remove("hidden");
+    });
+  }
+  function deleteRoute(key) {
+    let r = null;
+    for (let i = 0; i < state.savedRoutes.length; i++) if (state.savedRoutes[i].key === key) r = state.savedRoutes[i];
+    if (!r) return;
+    if (!window.confirm("‘" + r.num + "번’ 노선을 내 노선에서 삭제할까요?")) return;
+    state.savedRoutes = state.savedRoutes.filter(function (x) { return x.key !== key; });
+    delete state.runtime[key];
+    state.spoken = {};
+    if (!saveRoutes()) showToast("저장 공간 문제로 이번 화면에서만 삭제돼요");
+    if (state.routeKey === key) {
+      if (state.preview.playing) stopPreview(false);
+      if (state.gps.active) stopGps();
+      state.routeKey = null;
+      state.rt = null;
+      setPref(LS_ROUTE, "");
+      clearRouteOverlays();
+      document.body.classList.remove("route-active");
+      setDriveChrome();
+      renderChips();
+      showHome();
+    } else {
+      renderChips();
+      renderHomeChips();
+    }
+    syncStatus();
+    showToast(r.num + "번 노선을 삭제했어요");
+  }
+
+  /* ── 17. 노선 열기 · 정류장 선택 ──────────── */
+  function selectRoute(key, initial) {
+    if (!state.ready) return;
+    let route = null;
+    for (let i = 0; i < state.savedRoutes.length; i++) if (state.savedRoutes[i].key === key) route = state.savedRoutes[i];
+    if (!route) return;
+    let rt = state.runtime[key];
+    if (!rt) {
+      try {
+        rt = buildRuntime(route);
+        state.runtime[key] = rt;
+      } catch (e) {
+        showToast("노선을 준비하지 못했어요 · " + (e && e.message ? e.message : "데이터 오류"));
+        return;
+      }
+    }
+    if (state.preview.playing) stopPreview(false);
+    if (state.gps.active) stopGps();
+    state.routeKey = key;
+    setPref(LS_ROUTE, key);
     state.rt = rt;
     state.segMode = normalizeSeg(getPref(LS + "seg", "all"));
+    if (!rt.hasDown && state.segMode !== "all") state.segMode = "all";
     const rng = getRangeFor(rt, state.segMode);
-    let pos = parseInt(getPref(posKey(id), "0"), 10);
+    let pos = parseInt(getPref(posKey(key), "0"), 10);
     if (isNaN(pos) || pos < rng.from || pos > rng.to) pos = rng.from;
     state.currentIdx = pos;
     state.popupIdx = null;
+    state.spoken = {};
+    $("homeScreen").classList.add("hidden");
+    document.body.classList.add("route-active");
+    renderChips();
+    renderHomeChips();
     renderRouteOverlays();
-    syncRouteTabs();
     syncSegUI();
     syncSpeedUI();
+    syncGpsButton();
+    syncSimButton();
+    syncTtsButton();
     updateTopBar();
     renderDrive();
     updateStopStates();
     if (!$("sheet").classList.contains("collapsed")) renderList();
     updatePopup();
-    if (state.ready) {
-      const c = rt.coords[pos];
-      const ll = latLngOf(c);
-      if (initial) {
-        state.map.setLevel(3);
-        state.map.setCenter(ll);
-      } else {
-        state.map.panTo(ll);
-      }
+    setDriveChrome();
+    const c = rt.coords[pos];
+    const ll = latLngOf(c);
+    if (initial) {
+      state.map.setLevel(3);
+      state.map.setCenter(ll);
+    } else {
+      state.map.panTo(ll);
     }
     syncStatus();
+    syncFollowUI();
     requestAnimationFrame(updateSheetH);
   }
   function centerOnStop(idx) {
@@ -1270,7 +2147,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       rng = currentRange();
     }
     state.currentIdx = idx;
-    setPref(posKey(r.id), idx);
+    setPref(posKey(r.key), idx);
     state.popupIdx = opts.popup ? idx : null;
     if (opts.popup) state.popupOpenedAt = Date.now();
     setBusToCurrentStop();
@@ -1293,21 +2170,22 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     }
   }
 
-  /* ── 12. 주행 미리보기 ─────────────────────── */
+  /* ── 18. 주행 미리보기 ─────────────────────── */
   function previewRange() {
     const rt = state.rt;
     const rng = currentRange();
     let startArc = 0, endArc = rt.totalLen;
-    if (state.segMode === "up") { startArc = 0; endArc = rt.upLen; }
-    else if (state.segMode === "down") { startArc = rt.upLen; endArc = rt.totalLen; }
+    if (state.segMode === "up" && rt.hasDown) { startArc = 0; endArc = rt.upLen; }
+    else if (state.segMode === "down" && rt.hasDown) { startArc = rt.upLen; endArc = rt.totalLen; }
     return { from: rng.from, to: rng.to, startArc: startArc, endArc: endArc };
   }
-  function setBusAtArc(arc, forceCenter) {
-    const rt = state.rt;
-    const p = pointAtArc(rt.tripPath, rt.tripCum, arc);
-    const ll = new window.kakao.maps.LatLng(p.lat, p.lng);
-    if (state.overlays.bus) state.overlays.bus.setPosition(ll);
-    if (forceCenter || state.preview.follow) state.map.setCenter(ll);
+  function placePreviewBus(forceCenter) {
+    const rt = state.rt, pv = state.preview;
+    const p = pointAtArc(rt.pts, rt.cum, pv.arc);
+    placeBus(p, headingAtArc(rt, pv.arc), "sim");
+    if (state.ready && forceCenter) {
+      state.map.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
+    }
     return p;
   }
   function startPreview() {
@@ -1326,17 +2204,20 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     pv.lastTs = 0;
     pv.rangeStart = pr.startArc;
     pv.rangeEnd = pr.endArc;
-    pv.rate = rt.totalLen / SPEEDS[state.speed].dur;
+    pv.rate = (pr.endArc - pr.startArc) / SPEEDS[state.speed].dur;
     pv.tick = 0;
+    pv.lastBanner = 0;
     if (startArc === pr.startArc && state.currentIdx !== pr.from) {
       state.currentIdx = pr.from;
-      setPref(posKey(rt.route.id), pr.from);
+      setPref(posKey(rt.route.key), pr.from);
       updateStopStates();
       renderDrive();
       if (!$("sheet").classList.contains("collapsed")) renderList();
     }
-    setBusAtArc(pv.arc, true);
+    placePreviewBus(true);
     syncSimButton();
+    syncFollowUI();
+    setDriveChrome();
     syncStatus();
     if (pv.raf) cancelAnimationFrame(pv.raf);
     pv.raf = requestAnimationFrame(previewStep);
@@ -1355,35 +2236,43 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       const rng = currentRange();
       if (state.currentIdx !== rng.to) {
         state.currentIdx = rng.to;
-        setPref(posKey(rt.route.id), rng.to);
+        setPref(posKey(rt.route.key), rng.to);
         updateStopStates();
         renderDrive();
         if (!$("sheet").classList.contains("collapsed")) renderList();
       }
-      setBusAtArc(pv.arc, true);
+      placePreviewEnd();
       stopPreview(false);
       showToast("주행 미리보기 완료 · " + rt.route.num + "번 구간 끝까지 왔어요");
       return;
     }
     pv.tick++;
-    const p = pointAtArc(rt.tripPath, rt.tripCum, pv.arc);
-    const ll = new window.kakao.maps.LatLng(p.lat, p.lng);
-    if (state.overlays.bus) state.overlays.bus.setPosition(ll);
-    if (pv.follow && (pv.tick % 3 === 0)) state.map.setCenter(ll);
-    const rng = currentRange();
-    let idx = rng.from;
-    for (let i = rng.from; i <= rng.to; i++) {
-      if (rt.stopArc[i] <= pv.arc + 0.5) idx = i; else break;
+    placePreviewBus(false);
+    if (pv.follow && (pv.tick % 3 === 0)) {
+      const p = pointAtArc(rt.pts, rt.cum, pv.arc);
+      state.map.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
     }
+    const rng = currentRange();
+    const idx = stopIdxAtArc(rt, pv.arc, rng);
     if (idx !== state.currentIdx) {
       state.currentIdx = idx;
-      setPref(posKey(rt.route.id), idx);
+      setPref(posKey(rt.route.key), idx);
       updateStopStates();
       renderDrive();
       if (!$("sheet").classList.contains("collapsed")) renderList();
       syncStatus();
     }
+    if (ts - pv.lastBanner > 150) {
+      pv.lastBanner = ts;
+      updateBanner();
+    }
     pv.raf = requestAnimationFrame(previewStep);
+  }
+  function placePreviewEnd() {
+    const rt = state.rt, pv = state.preview;
+    const p = pointAtArc(rt.pts, rt.cum, pv.arc);
+    placeBus(p, headingAtArc(rt, pv.arc), "sim");
+    state.map.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
   }
   function stopPreview(placeAtStop) {
     const pv = state.preview;
@@ -1392,15 +2281,19 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     pv.playing = false;
     pv.lastTs = 0;
     syncSimButton();
-    if (placeAtStop && state.rt) setBusToCurrentStop();
-    if (was) syncStatus();
+    syncFollowUI();
+    if (was) {
+      if (placeAtStop) setBusToCurrentStop();
+      setDriveChrome();
+      syncStatus();
+    }
   }
   function togglePreview() {
     if (state.preview.playing) { stopPreview(true); syncStatus(); return; }
     startPreview();
   }
 
-  /* ── 13. GPS 내 위치 추적 ─────────────────── */
+  /* ── 19. GPS (버스 아이콘이 곧 내 위치) ─────── */
   function stopGps() {
     const g = state.gps;
     if (g.watchId !== null) {
@@ -1413,16 +2306,19 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     g.gotFix = false;
     g.text = "";
     g.warn = false;
-    if (state.overlays.me) {
-      try { state.overlays.me.setMap(null); } catch (e) {}
-      state.overlays.me = null;
-    }
+    g.lat = null; g.lng = null; g.acc = null;
+    g.arc = null; g.offDist = 0; g.heading = null;
     syncGpsButton();
-    if (was) syncStatus();
+    syncFollowUI();
+    if (was) {
+      setBusToCurrentStop();
+      setDriveChrome();
+      syncStatus();
+    }
   }
   function toggleGps() {
     if (state.gps.active) { stopGps(); return; }
-    if (!state.ready) return;
+    if (!state.ready || !state.rt) return;
     if (!navigator.geolocation) {
       setMsg("⚠️ 이 브라우저는 GPS(위치) 기능을 지원하지 않아요", true, 5000);
       return;
@@ -1436,11 +2332,14 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     g.active = true;
     g.follow = true;
     g.gotFix = false;
-    g.lat = null;
-    g.lng = null;
+    g.lat = null; g.lng = null; g.acc = null;
+    g.arc = null; g.offDist = 0; g.heading = null;
     g.text = "📍 내 위치를 확인하는 중…";
     g.warn = false;
+    state.spoken = {};
     syncGpsButton();
+    syncFollowUI();
+    setDriveChrome();
     syncStatus();
     g.watchId = navigator.geolocation.watchPosition(onGpsPos, onGpsErr, {
       enableHighAccuracy: true,
@@ -1451,18 +2350,30 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
   function onGpsPos(pos) {
     const g = state.gps;
     if (!g.active || !state.rt) return;
-    const lat = pos.coords.latitude, lng = pos.coords.longitude;
-    g.lat = lat; g.lng = lng;
-    const ll = new window.kakao.maps.LatLng(lat, lng);
-    if (!state.overlays.me) {
-      const el = document.createElement("div");
-      el.className = "me-dot";
-      state.overlays.me = new window.kakao.maps.CustomOverlay({
-        map: state.map, position: ll, content: el, xAnchor: 0.5, yAnchor: 0.5, zIndex: 18
-      });
-    } else {
-      state.overlays.me.setPosition(ll);
+    const rt = state.rt;
+    const c = pos.coords;
+    const lat = c.latitude, lng = c.longitude;
+    let heading = null;
+    if (typeof c.heading === "number" && isFinite(c.heading) && (typeof c.speed !== "number" || c.speed > 0.4)) {
+      heading = c.heading; // GPS가 알려 준 진행 방향 우선
+    } else if (g.lat !== null && g.lng !== null) {
+      const moved = haversineM(g.lat, g.lng, lat, lng);
+      if (moved > 3) heading = bearingDeg(g.lat, g.lng, lat, lng); // 직전 좌표 → 현재 좌표 이동 벡터
     }
+    const prefer = g.arc !== null ? g.arc : (rt.stopArc[state.currentIdx] || 0);
+    let n = nearestOnPathPreferred(rt.pts, rt.cum, rt.totalLen, lat, lng, prefer);
+    if (n && n.dist > 400) n = nearestOnPathPreferred(rt.pts, rt.cum, rt.totalLen, lat, lng, null);
+    if (!n) return;
+    if (heading === null) heading = headingAtArc(rt, n.arc); // 정지 중이면 노선 접선 방향으로 보조
+    g.lat = lat; g.lng = lng;
+    g.acc = (typeof c.accuracy === "number" && isFinite(c.accuracy)) ? c.accuracy : null;
+    g.arc = n.arc;
+    g.offDist = n.dist;
+    g.heading = heading;
+    // 버스 아이콘 하나를 실제 GPS 좌표에 그대로 둔다 (별도 점 없음)
+    placeBus({ lat: lat, lng: lng }, heading, "gps");
+
+    const ll = new window.kakao.maps.LatLng(lat, lng);
     if (!g.gotFix) {
       g.gotFix = true;
       if (state.map.getLevel() > 4) state.map.setLevel(4, { animate: true });
@@ -1471,36 +2382,32 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       state.map.panTo(ll);
     }
 
-    const rt = state.rt;
-    const n = nearestOnPath(rt.tripPath, rt.tripCum, lat, lng);
     const rng = currentRange();
-    let bestIdx = rng.from, bestGap = Infinity;
-    for (let i = rng.from; i <= rng.to; i++) {
-      const gap = Math.abs(rt.stopArc[i] - n.arc);
-      if (gap < bestGap) { bestGap = gap; bestIdx = i; }
-    }
-    const c = rt.coords[bestIdx];
-    const dStraight = haversineM(lat, lng, c.lat, c.lng);
-    const nextIdx = bestIdx < rng.to ? bestIdx + 1 : -1;
+    const bestIdx = stopIdxAtArc(rt, n.arc, rng);
+    const cur = rt.coords[bestIdx];
+    const dStraight = haversineM(lat, lng, cur.lat, cur.lng);
     let txt = "📍 GPS 추적 중 · 가까운 정류장: " + rt.route.stops[bestIdx].name + " (약 " + fmtDist(dStraight) + ")";
+    const nextIdx = bestIdx < rng.to ? bestIdx + 1 : -1;
     if (nextIdx >= 0) {
       const along = Math.max(0, rt.stopArc[nextIdx] - n.arc);
       txt += " · 다음 " + rt.route.stops[nextIdx].name + "까지 " + fmtDist(along);
     }
     g.warn = false;
-    if (n.dist > 120) {
-      txt += " · ⚠️ 노선에서 " + fmtDist(n.dist) + " 벗어남";
+    if (n.dist > OFF_ROUTE_M) {
+      txt += " · 노선에서 약 " + fmtDist(n.dist) + " 벗어남";
       g.warn = true;
     }
     g.text = txt;
+
     if (bestIdx !== state.currentIdx) {
       state.currentIdx = bestIdx;
-      setPref(posKey(rt.route.id), bestIdx);
-      setBusToCurrentStop();
+      setPref(posKey(rt.route.key), bestIdx);
       updateStopStates();
       renderDrive();
       if (!$("sheet").classList.contains("collapsed")) renderList();
     }
+    updateBanner();
+    syncFollowUI();
     syncStatus();
   }
   function onGpsErr(err) {
@@ -1520,13 +2427,13 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     }
   }
 
-  /* ── 14. 지도 조작 ────────────────────────── */
+  /* ── 20. 지도 조작 ────────────────────────── */
   function fitRouteView() {
     if (!state.ready || !state.rt) return;
     const rt = state.rt;
-    let path = rt.tripPath;
-    if (state.segMode === "up") path = rt.upPath;
-    else if (state.segMode === "down") path = rt.downPath;
+    let path = rt.pts;
+    if (state.segMode === "up" && rt.hasDown) path = subPath(rt.pts, rt.cum, 0, rt.upLen);
+    else if (state.segMode === "down" && rt.hasDown) path = subPath(rt.pts, rt.cum, rt.upLen, rt.totalLen);
     const bounds = new window.kakao.maps.LatLngBounds();
     for (let i = 0; i < path.length; i++) {
       bounds.extend(new window.kakao.maps.LatLng(path[i].lat, path[i].lng));
@@ -1539,28 +2446,33 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       state.map.setBounds(bounds);
     }
     updateZoomClass();
+    syncFollowUI();
     syncStatus();
   }
   function recenterAction() {
     if (!state.ready || !state.rt) return;
     if (state.preview.playing) {
       state.preview.follow = true;
-      const p = pointAtArc(state.rt.tripPath, state.rt.tripCum, state.preview.arc);
+      const p = pointAtArc(state.rt.pts, state.rt.cum, state.preview.arc);
       state.map.panTo(new window.kakao.maps.LatLng(p.lat, p.lng));
+      syncFollowUI();
       syncStatus();
       return;
     }
-    if (state.gps.active && state.gps.lat !== null) {
+    if (state.gps.active) {
       state.gps.follow = true;
-      const ll = new window.kakao.maps.LatLng(state.gps.lat, state.gps.lng);
-      if (state.map.getLevel() > 4) state.map.setLevel(4, { animate: true });
-      state.map.panTo(ll);
+      if (state.gps.lat !== null) {
+        if (state.map.getLevel() > 4) state.map.setLevel(4, { animate: true });
+        state.map.panTo(new window.kakao.maps.LatLng(state.gps.lat, state.gps.lng));
+      }
+      syncFollowUI();
+      syncStatus();
       return;
     }
     centerOnStop(state.currentIdx);
   }
 
-  /* ── 15. 설정 화면 (카카오 키) ────────────── */
+  /* ── 21. 설정 화면 (카카오 키) ────────────── */
   function showSetup(msg, withClose, prefill) {
     const scr = $("setupScreen");
     const err = $("setupError");
@@ -1596,11 +2508,9 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       return;
     }
     if (state.ready) {
-      // 이미 지도가 열린 상태에서 키를 바꾼 경우: 새 키로 SDK를 다시 불러오기 위해 새로고침
       location.reload();
       return;
     }
-    // 첫 설정: 새로고침 없이 바로 카카오 SDK를 불러와 지도를 연다
     $("setupScreen").classList.add("hidden");
     startWithKey(v);
   }
@@ -1618,18 +2528,12 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     });
   }
 
-  /* ── 16. 초기화 ───────────────────────────── */
+  /* ── 22. 초기화 ───────────────────────────── */
   function initMap() {
     try {
-      const rtId = pickInitialRoute();
-      state.rt = state.runtime[rtId];
-      const rng = getRangeFor(state.rt, normalizeSeg(getPref(LS + "seg", "all")));
-      let pos = parseInt(getPref(posKey(rtId), "0"), 10);
-      if (isNaN(pos) || pos < rng.from || pos > rng.to) pos = rng.from;
-      const c = state.rt.coords[pos];
       const K = window.kakao.maps;
       state.map = new K.Map($("map"), {
-        center: new K.LatLng(c.lat, c.lng),
+        center: new K.LatLng(37.5665, 126.9780),
         level: 3
       });
       state.map.setZoomable(true);
@@ -1638,7 +2542,6 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
 
       K.event.addListener(state.map, "dragstart", onUserDragStart);
       K.event.addListener(state.map, "click", function () {
-        // 정류장 탭 직후 올라온 클릭이 말풍선을 바로 닫지 않도록 아주 짧게 무시
         if (Date.now() - state.popupOpenedAt < 350) return;
         if (state.popupIdx !== null) {
           state.popupIdx = null;
@@ -1647,10 +2550,16 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
       });
       K.event.addListener(state.map, "zoom_changed", updateZoomClass);
       updateZoomClass();
-
-      buildRouteTabs();
-      openRoute(rtId, true);
       updateSheetH();
+
+      const savedKey = getPref(LS_ROUTE, "");
+      let hasSavedKey = false;
+      for (let i = 0; i < state.savedRoutes.length; i++) if (state.savedRoutes[i].key === savedKey) hasSavedKey = true;
+      if (savedKey && hasSavedKey) {
+        selectRoute(savedKey, true);
+      } else {
+        showHome();
+      }
     } catch (err) {
       state.ready = false;
       showSetup("지도를 그리지 못했어요 · " + (err && err.message ? err.message : "키·도메인·카카오맵 활성화를 확인해 주세요"), true, true);
@@ -1658,7 +2567,39 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
   }
 
   function bindUi() {
-    buildRouteTabs();
+    $("homeCloseBtn").addEventListener("click", closeHome);
+    $("homeKeyBtn").addEventListener("click", function () { showSetup("", state.ready, true); });
+    $("routeSearchBtn").addEventListener("click", doRouteSearch);
+    $("routeNoInput").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); doRouteSearch(); }
+    });
+    $("searchRetryBtn").addEventListener("click", function () {
+      if (state.search.lastNo) doRouteSearch();
+    });
+    $("searchResults").addEventListener("click", function (ev) {
+      const row = ev.target.closest ? ev.target.closest(".cand-row") : null;
+      if (!row || row.disabled) return;
+      const key = row.dataset.cand;
+      const list = state.search.candidates || [];
+      for (let i = 0; i < list.length; i++) {
+        if (routeKeyOf(list[i]) === key) { addCandidate(list[i]); return; }
+      }
+    });
+    $("routeTabs").addEventListener("click", function (ev) {
+      const delBtn = ev.target.closest ? ev.target.closest("[data-del]") : null;
+      if (delBtn) { deleteRoute(delBtn.dataset.del); return; }
+      const tab = ev.target.closest ? ev.target.closest("[data-route]") : null;
+      if (!tab) return;
+      const key = tab.dataset.route;
+      if (key !== state.routeKey) selectRoute(key);
+    });
+    $("homeChips").addEventListener("click", function (ev) {
+      const delBtn = ev.target.closest ? ev.target.closest("[data-del]") : null;
+      if (delBtn) { deleteRoute(delBtn.dataset.del); return; }
+      const main = ev.target.closest ? ev.target.closest("[data-route]") : null;
+      if (!main) return;
+      selectRoute(main.dataset.route);
+    });
 
     $("sheetToggle").addEventListener("click", function () {
       setSheetExpanded($("sheet").classList.contains("collapsed"));
@@ -1667,6 +2608,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     $("nextBtn").addEventListener("click", function () { stepStop(1); });
     $("simBtn").addEventListener("click", togglePreview);
     $("gpsBtn").addEventListener("click", toggleGps);
+    $("ttsBtn").addEventListener("click", toggleTts);
 
     document.querySelectorAll(".spd-btn").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -1676,7 +2618,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
         setPref(LS + "speed", sp);
         syncSpeedUI();
         if (state.preview.playing && state.rt) {
-          state.preview.rate = state.rt.totalLen / SPEEDS[sp].dur;
+          state.preview.rate = (state.preview.rangeEnd - state.preview.rangeStart) / SPEEDS[sp].dur;
         }
         syncStatus();
       });
@@ -1687,12 +2629,13 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
         if (!state.ready || !state.rt) return;
         if (state.preview.playing) stopPreview(false);
         state.segMode = normalizeSeg(ch.dataset.seg);
+        if (!state.rt.hasDown && state.segMode !== "all") state.segMode = "all";
         setPref(LS + "seg", state.segMode);
         syncSegUI();
         const rng = currentRange();
         if (state.currentIdx < rng.from || state.currentIdx > rng.to) {
           state.currentIdx = rng.from;
-          setPref(posKey(state.rt.route.id), rng.from);
+          setPref(posKey(state.rt.route.key), rng.from);
         }
         state.popupIdx = null;
         setBusToCurrentStop();
@@ -1728,7 +2671,7 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     $("memoInput").addEventListener("input", function () {
       if (!state.rt) return;
       const v = $("memoInput").value.trim();
-      setPref(noteKey(state.rt.route.id, state.currentIdx), v);
+      setPref(noteKey(state.rt.route.key, state.currentIdx), v);
       $("memoSaved").textContent = v ? "저장됨" : "";
     });
     $("memoInput").addEventListener("blur", function () {
@@ -1771,10 +2714,15 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
   }
 
   function boot() {
-    ROUTES.forEach(function (r) { state.runtime[r.id] = buildRuntime(r); });
     const sp = getPref(LS + "speed", "normal");
     state.speed = SPEEDS[sp] ? sp : "normal";
+    state.tts = getPref(LS + "tts", "0") === "1";
+    state.savedRoutes = loadSavedRoutes();
     bindUi();
+    renderChips();
+    renderHomeChips();
+    syncSpeedUI();
+    syncTtsButton();
 
     const key = getKakaoKey();
     if (!key) {
@@ -1784,8 +2732,29 @@ const ROAD_PATHS = {"7":{"up":[[37.59365,127.15645],[37.59361,127.15644],[37.593
     startWithKey(key);
   }
 
+  /* ── 23. 단위 검증용 내보내기 (브라우저 테스트 · Node) ── */
+  const CORE = {
+    normalizeRoute: normalizeRoute,
+    buildRuntime: buildRuntime,
+    extractManeuvers: extractManeuvers,
+    computeGuidance: computeGuidance,
+    maneuverLabel: maneuverLabel,
+    maneuverArrow: maneuverArrow,
+    nearestOnPathRange: nearestOnPathRange,
+    nearestOnPathPreferred: nearestOnPathPreferred,
+    pointAtArc: pointAtArc,
+    subPath: subPath,
+    headingAtArc: headingAtArc,
+    routeKeyOf: routeKeyOf,
+    haversineM: haversineM
+  };
+  try { global.BusNaviCore = CORE; } catch (e) {}
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = CORE;
+    return;
+  }
   boot();
-})();
+})(typeof window !== "undefined" ? window : globalThis);
 </script>
 </body>
 </html>
