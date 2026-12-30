@@ -718,11 +718,11 @@ body:not(.route-active) #statusChip { display: none !important; }
   /* 오른쪽 패널 (하단 바를 옆으로 옮김) */
   #sheet {
     left: auto; right: 0; top: 0; bottom: 0;
-    width: var(--sideW, 184px); max-width: none; max-height: none;
+    width: 184px; max-width: none; max-height: none;
     border-radius: 16px 0 0 16px;
     box-shadow: -6px 0 22px rgba(15,23,42,.16);
   }
-  #sheet.collapsed { width: var(--sideW, 184px); }
+  #sheet.collapsed { width: 184px; }
   #sheet:not(.collapsed) { width: 292px; max-width: 46vw; }
   .sheet-grip { padding: 3px 0 1px; }
   .sheet-grip .grip-bar { width: 28px; height: 3px; }
@@ -800,7 +800,7 @@ body:not(.route-active) #statusChip { display: none !important; }
     </div>
     <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false" aria-label="GPS 내 위치">📍 GPS</button>
     <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (미리보기·GPS 주행 중)">🔇 소리</button>
-    <button id="voiceBtn" class="fb-btn voice" type="button" aria-label="목소리 고르기" title="목소리 고르기">🎙</button>
+    <button id="voiceBtn" class="fb-btn voice" type="button" aria-label="목소리 고르기" title="목소리 고르기">🎤</button>
   </div>
 
   <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
@@ -854,7 +854,7 @@ body:not(.route-active) #statusChip { display: none !important; }
         <p>실제 운행 중에는 출발 전·정차 중에만 조작해 주세요.</p>
         <p class="nav-note">회전 안내는 공식 노선형상 기반 근사 안내입니다. 실제 운전 시 도로 표지·신호를 우선하세요.</p>
         <p class="quiet">지도 © Kakao · 노선·정류장: 경기도 버스정보·서울특별시·국토교통부(TAGO) 공식 정보 · 참고용이며, 실제 운행은 회사 배차 지침과 도로 표지를 따르세요.</p>
-        <button id="voiceSettingBtn" class="link-btn" type="button">🎙 목소리 설정</button>
+        <button id="voiceSettingBtn" class="link-btn" type="button">🎤 목소리 설정</button>
         <button id="keySettingBtn" class="link-btn" type="button">카카오 키 설정</button>
       </div>
     </div>
@@ -882,7 +882,7 @@ body:not(.route-active) #statusChip { display: none !important; }
 <div id="voicePicker" class="hidden" role="dialog" aria-modal="true" aria-label="목소리 고르기">
   <div class="vp-card">
     <div class="vp-head">
-      <h2>🎙 목소리 고르기</h2>
+      <h2>🎤 목소리 고르기</h2>
       <span id="vpCurrent" class="vp-cur"></span>
       <button id="vpClose" class="ip-close" type="button" aria-label="닫기">✕</button>
     </div>
