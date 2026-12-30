@@ -44,7 +44,16 @@ input, textarea { font-family: inherit; }
 .hidden { display: none !important; }
 
 #app { position: fixed; inset: 0; overflow: hidden; }
-#map { position: absolute; inset: 0; z-index: 0; isolation: isolate; background: #DDE6EE; }
+/* 지도 회전(헤딩업) 래퍼: 화면 대각선보다 크게 잡아 회전해도 모서리에 빈 여백이 생기지 않게 한다 */
+#mapViewport { position: absolute; inset: 0; overflow: hidden; z-index: 0; background: #DDE6EE; }
+#mapRot {
+  position: absolute; left: 50%; top: 50%;
+  width: 150vmax; height: 150vmax;
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--map-hdg, 0deg)));
+  transition: transform .25s linear;
+  will-change: transform;
+}
+#map { position: absolute; inset: 0; background: #DDE6EE; isolation: isolate; }
 
 /* ── 상단 바 ─────────────────────────────── */
 #topBar {
@@ -67,7 +76,16 @@ input, textarea { font-family: inherit; }
   box-shadow: 0 2px 10px rgba(15,23,42,.14);
   max-width: 100%;
 }
-.brand-bus { font-size: 18px; line-height: 1; }
+.brand-bus {
+  flex: 0 0 auto; width: 30px; height: 30px; padding: 0; border: 0;
+  border-radius: 50%; background: #F3F4F6; cursor: pointer; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 18px; line-height: 1;
+}
+.brand-bus:active { transform: scale(.94); }
+#iconBtnInner { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+#iconBtnInner svg { width: 26px; height: 26px; display: block; }
+#iconBtnInner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .brand-txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .brand-txt strong { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
 .brand-txt span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
@@ -90,29 +108,32 @@ input, textarea { font-family: inherit; }
   left: 10px; right: 62px;
   z-index: 16;
   display: flex; align-items: center; gap: 10px;
-  background: rgba(17,24,39,.94);
+  /* 카카오내비 스타일 녹색 계열 안내 배너 */
+  background: linear-gradient(135deg, #00A859 0%, #008F4C 100%);
   color: #fff;
   border-radius: 18px;
   padding: 10px 12px;
-  box-shadow: 0 6px 20px rgba(15,23,42,.35);
+  box-shadow: 0 6px 20px rgba(0,110,60,.42);
 }
 .nb-arrow {
   flex: 0 0 50px; width: 50px; height: 50px;
   border-radius: 14px;
   display: flex; align-items: center; justify-content: center;
   font-size: 28px; font-weight: 800; line-height: 1;
-  background: #0099B8;
+  color: #fff;
+  background: linear-gradient(180deg, #00B864 0%, #008F4C 100%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.45);
 }
-.nb-arrow.tone-turn { background: #D97706; }
-.nb-arrow.tone-curve { background: #EA580C; }
-.nb-arrow.tone-uturn { background: #DC2626; }
-.nb-arrow.tone-straight { background: #0099B8; }
+.nb-arrow.tone-turn { background: linear-gradient(180deg, #00A859 0%, #008F4C 100%); }
+.nb-arrow.tone-curve { background: linear-gradient(180deg, #009E56 0%, #007A42 100%); }
+.nb-arrow.tone-uturn { background: linear-gradient(180deg, #008F4C 0%, #006B39 100%); }
+.nb-arrow.tone-straight { background: linear-gradient(180deg, #00B864 0%, #00995A 100%); }
 .nb-main { flex: 1; min-width: 0; }
-.nb-dist { font-size: 17px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
-.nb-detail { font-size: 11.5px; font-weight: 600; color: #CBD5E1; margin-left: 6px; }
-.nb-next { font-size: 12.5px; font-weight: 600; color: #E5E7EB; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nb-stops { font-size: 11.5px; font-weight: 600; color: #9CA3AF; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nb-off { margin-top: 4px; font-size: 12px; font-weight: 800; color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-dist { font-size: 17px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: #fff; }
+.nb-detail { font-size: 11.5px; font-weight: 600; color: #D9F7E8; margin-left: 6px; }
+.nb-next { font-size: 12.5px; font-weight: 600; color: #F2FFF8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-stops { font-size: 11.5px; font-weight: 600; color: #C6EFDB; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-off { margin-top: 4px; font-size: 12px; font-weight: 800; color: #FFE58A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── 지도 조작 버튼 ───────────────────────── */
 #mapCtrl {
@@ -133,6 +154,7 @@ input, textarea { font-family: inherit; }
 }
 #mapCtrl button:active { transform: scale(.95); }
 #mapCtrl button.need { background: #2563EB; color: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.28), 0 2px 8px rgba(15,23,42,.16); }
+#mapCtrl button.on { background: #008F4C; color: #fff; box-shadow: 0 2px 8px rgba(0,110,60,.35); }
 
 /* ── 상태 칩 ─────────────────────────────── */
 #statusChip {
@@ -321,7 +343,12 @@ input, textarea { font-family: inherit; }
 .link-btn { border: 0; background: transparent; color: var(--up-dark); font-size: 12px; font-weight: 700; text-decoration: underline; padding: 4px 0; cursor: pointer; }
 
 /* ── 카카오맵 오버레이 ───────────────────── */
-.stop-mark { width: 0; height: 0; position: relative; }
+.stop-mark {
+  width: 0; height: 0; position: relative;
+  /* 헤딩업 회전 시에도 정류장 이름 라벨이 화면 기준으로 똑바로 서도록 역회전 */
+  transform: rotate(var(--map-hdg, 0deg));
+  transition: transform .25s linear;
+}
 .stop-dot {
   position: absolute; left: 0; top: 0;
   width: 14px; height: 14px;
@@ -397,7 +424,17 @@ body.zoom-detail .stop-lbl { display: block; }
 }
 .bus-pin.gps .bus-head { display: block; border-bottom-color: #1D4ED8; }
 .bus-pin.sim .bus-head { display: block; border-bottom-color: #0F172A; }
-.bus-ic { font-size: 18px; line-height: 1; transform: rotate(calc(-1 * var(--hdg, 0deg))); }
+.bus-ic {
+  width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; line-height: 1;
+  /* 화면 기준 똑바로 서도록: (지도 회전 - 진행 방향)만큼 역회전 */
+  transform: rotate(calc(var(--map-hdg, 0deg) - var(--hdg, 0deg)));
+  transition: transform .25s linear;
+}
+.bus-ic svg { width: 30px; height: 30px; display: block; }
+.bus-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bus-pin.photo { background: #fff; }
 
 .stop-popup {
   min-width: 190px; max-width: 250px;
@@ -542,6 +579,46 @@ body:not(.route-active) #statusChip { display: none !important; }
 .setup-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .text-btn { border: 0; background: transparent; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 0; }
 
+/* ── 버스 아이콘 선택창 ──────────────────── */
+#iconPicker {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(15,23,42,.45);
+}
+.ip-card {
+  width: 100%; max-width: 460px;
+  background: #fff; border-radius: 22px 22px 0 0;
+  padding: 14px 14px calc(env(safe-area-inset-bottom) + 16px);
+  box-shadow: 0 -8px 30px rgba(15,23,42,.25);
+}
+.ip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ip-head h2 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+.ip-close { margin-left: auto; width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--fill); font-size: 15px; color: #374151; cursor: pointer; }
+.ip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ip-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px 7px; border: 2px solid var(--line); border-radius: 16px;
+  background: #fff; cursor: pointer; font-size: 11.5px; font-weight: 700; color: #374151;
+}
+.ip-opt.sel { border-color: #00A859; background: #EFFFF6; }
+.ip-opt svg, .ip-opt img { width: 46px; height: 46px; display: block; }
+.ip-opt img { border-radius: 50%; object-fit: cover; }
+.ip-plus {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--fill);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 600; color: var(--muted);
+}
+.ip-photo-row { display: flex; gap: 6px; margin-top: 10px; }
+.ip-photo-row button, .ip-photo-row label {
+  flex: 1; height: 40px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.ip-photo-row .ip-upload { border-color: #00A859; color: #007A42; background: #EFFFF6; }
+.ip-photo-row button:disabled { opacity: .4; }
+.ip-note { margin: 8px 2px 0; font-size: 11px; color: var(--muted); line-height: 1.45; }
+.sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
 /* ── 토스트 ──────────────────────────────── */
 #toast {
   position: absolute;
@@ -560,11 +637,15 @@ body:not(.route-active) #statusChip { display: none !important; }
 </head>
 <body>
 <div id="app">
-  <div id="map" aria-label="카카오맵 버스 노선 지도"></div>
+  <div id="mapViewport">
+    <div id="mapRot">
+      <div id="map" aria-label="카카오맵 버스 노선 지도"></div>
+    </div>
+  </div>
 
   <header id="topBar">
     <div class="brand-pill">
-      <span class="brand-bus" aria-hidden="true">🚌</span>
+      <button id="iconBtn" class="brand-bus" type="button" aria-label="버스 아이콘 바꾸기" title="버스 아이콘 바꾸기"><span id="iconBtnInner" aria-hidden="true">🚌</span></button>
       <div class="brand-txt">
         <strong>버스 초보 노선 내비</strong>
         <span id="topSub">노선을 불러오는 중…</span>
@@ -588,6 +669,7 @@ body:not(.route-active) #statusChip { display: none !important; }
   </div>
 
   <div id="mapCtrl" role="group" aria-label="지도 조작">
+    <button id="headingBtn" type="button" class="on" aria-pressed="true" aria-label="전방 위쪽 고정 (켜짐)" title="전방 위쪽 고정 (켜짐)">🧭</button>
     <button id="zoomInBtn" type="button" aria-label="확대">+</button>
     <button id="zoomOutBtn" type="button" aria-label="축소">−</button>
     <button id="fitBtn" type="button" aria-label="노선 전체 보기" title="노선 전체 보기">⤢</button>
@@ -599,12 +681,12 @@ body:not(.route-active) #statusChip { display: none !important; }
   <div id="floatBar" role="group" aria-label="주행 미리보기와 GPS">
     <button id="simBtn" class="fb-btn primary" type="button">▶ 미리보기</button>
     <div class="speed-seg" role="group" aria-label="미리보기 속도">
-      <button class="spd-btn" type="button" data-speed="slow" title="느림 (약 25km/h)" aria-label="느림 (약 25km/h)">느림</button>
-      <button class="spd-btn on" type="button" data-speed="normal" title="보통 (약 45km/h)" aria-label="보통 (약 45km/h)">보통</button>
-      <button class="spd-btn" type="button" data-speed="fast" title="빠름 (약 80km/h)" aria-label="빠름 (약 80km/h)">빠름</button>
+      <button class="spd-btn" type="button" data-speed="slow" title="느림 (30km/h)" aria-label="느림 (30km/h)">느림</button>
+      <button class="spd-btn on" type="button" data-speed="normal" title="보통 (50km/h)" aria-label="보통 (50km/h)">보통</button>
+      <button class="spd-btn" type="button" data-speed="fast" title="빠름 (80km/h)" aria-label="빠름 (80km/h)">빠름</button>
     </div>
     <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false" aria-label="GPS 내 위치">📍 GPS</button>
-    <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (GPS 주행 중)">🔇 소리</button>
+    <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (미리보기·GPS 주행 중)">🔇 소리</button>
   </div>
 
   <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
@@ -663,6 +745,22 @@ body:not(.route-active) #statusChip { display: none !important; }
   </section>
 
   <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div id="iconPicker" class="hidden" role="dialog" aria-modal="true" aria-label="버스 아이콘 선택">
+  <div class="ip-card">
+    <div class="ip-head">
+      <h2>🚌 버스 아이콘 고르기</h2>
+      <button id="ipClose" class="ip-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="ip-grid" id="ipGrid"></div>
+    <input id="ipFile" type="file" accept="image/*" class="sr-file" aria-label="내 사진 고르기">
+    <div class="ip-photo-row">
+      <label class="ip-upload" for="ipFile">📷 사진 바꾸기</label>
+      <button id="ipReset" type="button">기본 버스로 되돌리기</button>
+    </div>
+    <p class="ip-note">내 사진은 이 기기의 앱 저장소에만 저장돼요(외부로 올리지 않아요). 가운데 정사각형을 160×160으로 잘라 동그란 버스 머리에 넣어요.</p>
+  </div>
 </div>
 
 <div id="homeScreen">
@@ -736,16 +834,49 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   const LS_KEY = LS + "kakaoJsKey";
   const LS_ROUTES = LS + "routes";
   const LS_ROUTE = LS + "route";
+  const LS_ICON_TYPE = LS + "iconType";
+  const LS_ICON_PHOTO = LS + "iconPhoto";
+  const LS_HEADING_UP = LS + "headingUp";
+  // kmh = 실제 미리보기 이동 속도(물리), displayKmh = 화면에 표기하는 속도 숫자
   const SPEEDS = {
-    slow: { label: "느림", kmh: 25 },
-    normal: { label: "보통", kmh: 45 },
-    fast: { label: "빠름", kmh: 80 }
+    slow: { label: "느림", kmh: 45, displayKmh: 30 },
+    normal: { label: "보통", kmh: 80, displayKmh: 50 },
+    fast: { label: "빠름", kmh: 120, displayKmh: 80 }
   };
   // 실제 도로 속도(km/h)를 미리보기 이동 속도(m/s)로 환산. 경로 누적 거리(cum)가 미터 단위라 그대로 m/s로 쓴다.
   function speedMps(sp) {
     const s = SPEEDS[sp] || SPEEDS.normal;
     return s.kmh * 1000 / 3600;
   }
+
+  /* ── 1b. 귀여운 버스 아이콘 5종 + 내 사진 ── */
+  const BUS_ICON_KEYS = ["yellow", "green", "blue", "red", "pink"];
+  const BUS_ICON_LABEL = {
+    yellow: "노랑 마을버스", green: "초록 지선버스", blue: "파랑 간선버스",
+    red: "빨강 광역버스", pink: "분홍 미니버스", photo: "내 사진"
+  };
+  function busSvg(main, dark, light) {
+    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<ellipse cx="32" cy="56" rx="19" ry="3.2" fill="rgba(0,0,0,.22)"/>' +
+      '<rect x="20" y="7" width="24" height="8" rx="4" fill="' + dark + '"/>' +
+      '<rect x="8" y="12" width="48" height="36" rx="12" fill="' + main + '" stroke="' + dark + '" stroke-width="2.5"/>' +
+      '<rect x="13" y="18" width="38" height="16" rx="7" fill="#EAF8FF" stroke="rgba(15,23,42,.25)" stroke-width="1.5"/>' +
+      '<circle cx="23" cy="25" r="3.4" fill="#1F2937"/><circle cx="24.2" cy="23.8" r="1.1" fill="#ffffff"/>' +
+      '<circle cx="41" cy="25" r="3.4" fill="#1F2937"/><circle cx="42.2" cy="23.8" r="1.1" fill="#ffffff"/>' +
+      '<path d="M26.5 29.5 Q32 33.5 37.5 29.5" fill="none" stroke="#1F2937" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<circle cx="15.5" cy="37" r="3" fill="' + light + '"/><circle cx="48.5" cy="37" r="3" fill="' + light + '"/>' +
+      '<rect x="24" y="36.5" width="16" height="6" rx="3" fill="' + dark + '" opacity=".55"/>' +
+      '<circle cx="19" cy="48" r="6.5" fill="#111827"/><circle cx="19" cy="48" r="2.4" fill="#9CA3AF"/>' +
+      '<circle cx="45" cy="48" r="6.5" fill="#111827"/><circle cx="45" cy="48" r="2.4" fill="#9CA3AF"/>' +
+      '</svg>';
+  }
+  const BUS_ICONS = {
+    yellow: busSvg("#FFD43B", "#B7791F", "#FFF7C2"),
+    green: busSvg("#34D399", "#047857", "#D1FAE5"),
+    blue: busSvg("#60A5FA", "#1D4ED8", "#DBEAFE"),
+    red: busSvg("#F87171", "#B91C1C", "#FEE2E2"),
+    pink: busSvg("#F9A8D4", "#BE185D", "#FCE7F3")
+  };
   const OFF_ROUTE_M = 150;      // 이보다 멀어지면 "노선에서 벗어남"
   const SEARCH_LIMIT = 30;      // 검색 결과 최대 표시 개수
 
@@ -1216,6 +1347,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     stopMarks: [],
     preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0, lastBanner: 0 },
     gps: { active: false, watchId: null, follow: true, lat: null, lng: null, acc: null, arc: null, offDist: 0, heading: null, gotFix: false, text: "", warn: false },
+    headingUp: true,
+    mapHdg: 0,
+    busIcon: { type: "yellow", photo: "" },
     search: { seq: 0, busy: false, candidates: [], errors: [], loadingKey: null, lastNo: "" },
     tts: false,
     spoken: {},
@@ -1335,7 +1469,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       warn = !!state.gps.warn;
     } else if (state.preview.playing && state.rt) {
       const r = state.rt.route;
-      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + "(" + SPEEDS[state.speed].kmh + "km/h) · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
+      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + "(" + SPEEDS[state.speed].displayKmh + "km/h) · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
       if (!state.preview.follow) text += " · 🎯 내 위치로 누르면 다시 따라가요";
     } else if (state.msg && Date.now() < state.msgUntil) {
       text = state.msg;
@@ -1351,10 +1485,23 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     chip.classList.toggle("warn", warn);
     chip.classList.remove("hidden");
   }
-  function speak(text) {
-    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance === "undefined") return;
+  function hasAndroidTts() {
+    try {
+      return !!(window.AndroidTTS && typeof window.AndroidTTS.isAvailable === "function" && window.AndroidTTS.isAvailable());
+    } catch (e) { return false; }
+  }
+  function hasWebTts() {
+    return ("speechSynthesis" in window) && typeof window.SpeechSynthesisUtterance !== "undefined";
+  }
+  function ttsSupported() { return hasAndroidTts() || hasWebTts(); }
+  // 통합 TTS 어댑터: Android 앱의 네이티브 TTS(window.AndroidTTS) 우선, 없으면 Web Speech API
+  function speak(text, force) {
+    if (hasAndroidTts()) {
+      try { window.AndroidTTS.speak(String(text)); return; } catch (e) {}
+    }
+    if (!hasWebTts()) return;
     const now = Date.now();
-    if (now - state.lastSpeakAt < 600) return;
+    if (!force && now - state.lastSpeakAt < 600) return;
     state.lastSpeakAt = now;
     try {
       const u = new window.SpeechSynthesisUtterance(text);
@@ -1364,8 +1511,13 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
+  function stopSpeaking() {
+    try { if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") window.AndroidTTS.stop(); } catch (e) {}
+    try { if (hasWebTts() && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (e) {}
+  }
   function maybeAnnounce(gu) {
-    if (!state.tts || !state.gps.active) return;
+    if (!state.tts) return;
+    if (!(state.gps.active || state.preview.playing)) return;
     if (gu.man && gu.manDist <= 220 && gu.manDist > 20) {
       const k = "m:" + Math.round(gu.man.arc) + ":" + state.routeKey;
       if (!state.spoken[k]) {
@@ -1393,20 +1545,135 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   }
   function toggleTts() {
     if (!state.tts) {
-      if (!("speechSynthesis" in window)) {
+      if (!ttsSupported()) {
         showToast("이 브라우저는 음성 안내를 지원하지 않아요");
         return;
       }
       state.tts = true;
       setPref(LS + "tts", "1");
+      state.spoken = {};
       syncTtsButton();
-      speak("음성 안내를 켰습니다. GPS 주행 중에 회전과 정류장을 안내해 드려요.");
+      speak("음성 안내를 켰습니다. 미리보기와 GPS 주행 중에 회전과 정류장을 안내해 드려요.", true);
     } else {
       state.tts = false;
       setPref(LS + "tts", "0");
       syncTtsButton();
-      try { window.speechSynthesis.cancel(); } catch (e) {}
+      stopSpeaking();
     }
+  }
+
+  /* ── 10b. 버스 아이콘 (귀여운 SVG 5종 + 내 사진) ── */
+  function isPhotoDataUrl(v) {
+    return typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(v);
+  }
+  function loadBusIcon() {
+    let type = getPref(LS_ICON_TYPE, "yellow");
+    let photo = getPref(LS_ICON_PHOTO, "");
+    if (!isPhotoDataUrl(photo)) photo = "";
+    if (type === "photo" && !photo) type = "yellow";
+    if (type !== "photo" && !BUS_ICONS[type]) type = "yellow";
+    state.busIcon = { type: type, photo: photo };
+  }
+  function busIconHtml() {
+    const b = state.busIcon;
+    if (b.type === "photo" && b.photo) return '<img class="bus-photo" alt="" src="' + b.photo + '">';
+    return BUS_ICONS[b.type] || BUS_ICONS.yellow;
+  }
+  function applyBusIcon() {
+    const o = state.overlays;
+    if (o.busEl) {
+      const ic = o.busEl.querySelector(".bus-ic");
+      if (ic) ic.innerHTML = busIconHtml();
+      o.busEl.classList.toggle("photo", state.busIcon.type === "photo" && !!state.busIcon.photo);
+    }
+    const inner = $("iconBtnInner");
+    if (inner) {
+      if (state.busIcon.type === "photo" && state.busIcon.photo) inner.innerHTML = '<img alt="" src="' + state.busIcon.photo + '">';
+      else inner.innerHTML = BUS_ICONS[state.busIcon.type] || BUS_ICONS.yellow;
+    }
+    renderIconPicker();
+  }
+  function renderIconPicker() {
+    const grid = $("ipGrid");
+    if (!grid) return;
+    let h = "";
+    BUS_ICON_KEYS.forEach(function (k) {
+      const sel = state.busIcon.type === k;
+      h += '<button type="button" class="ip-opt' + (sel ? " sel" : "") + '" data-icon="' + k + '" aria-pressed="' + (sel ? "true" : "false") + '">' +
+        BUS_ICONS[k] + '<span>' + BUS_ICON_LABEL[k] + '</span></button>';
+    });
+    const photo = state.busIcon.photo;
+    const psel = state.busIcon.type === "photo" && !!photo;
+    h += '<button type="button" class="ip-opt' + (psel ? " sel" : "") + '" data-icon="photo" aria-pressed="' + (psel ? "true" : "false") + '">' +
+      (photo ? '<img alt="" src="' + photo + '">' : '<span class="ip-plus" aria-hidden="true">＋</span>') +
+      '<span>' + (photo ? "내 사진" : "내 사진 올리기") + '</span></button>';
+    grid.innerHTML = h;
+    const reset = $("ipReset");
+    if (reset) reset.disabled = !photo;
+  }
+  function openIconPicker() {
+    renderIconPicker();
+    $("iconPicker").classList.remove("hidden");
+  }
+  function closeIconPicker() {
+    $("iconPicker").classList.add("hidden");
+  }
+  function setBusIconType(type) {
+    if (type === "photo") {
+      if (!state.busIcon.photo) { openIconPicker(); $("ipFile").click(); return; }
+      state.busIcon.type = "photo";
+    } else {
+      if (!BUS_ICONS[type]) return;
+      state.busIcon.type = type;
+    }
+    setPref(LS_ICON_TYPE, state.busIcon.type);
+    applyBusIcon();
+    showToast("버스 아이콘: " + BUS_ICON_LABEL[state.busIcon.type]);
+  }
+  function resetBusIcon() {
+    state.busIcon.photo = "";
+    state.busIcon.type = "yellow";
+    setPref(LS_ICON_PHOTO, "");
+    setPref(LS_ICON_TYPE, "yellow");
+    applyBusIcon();
+    showToast("기본 노랑 버스로 되돌렸어요");
+  }
+  // 사진 파일 → 가운데 정사각형 크롭 → 160×160 원형 JPEG Data URL(용량 작게 quality 0.82) → localStorage 에만 저장
+  function handleIconPhotoFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || "")) { showToast("사진 파일(이미지)만 고를 수 있어요"); return; }
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const SIZE = 160;
+          const cv = document.createElement("canvas");
+          cv.width = SIZE; cv.height = SIZE;
+          const ctx = cv.getContext("2d");
+          const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+          const side = Math.min(iw, ih);
+          const sx = (iw - side) / 2, sy = (ih - side) / 2;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, SIZE, SIZE);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, SIZE, SIZE);
+          const dataUrl = cv.toDataURL("image/jpeg", 0.82);
+          if (!isPhotoDataUrl(dataUrl)) throw new Error("bad image data");
+          state.busIcon.photo = dataUrl;
+          state.busIcon.type = "photo";
+          setPref(LS_ICON_PHOTO, dataUrl);
+          setPref(LS_ICON_TYPE, "photo");
+          applyBusIcon();
+          showToast("내 사진을 버스 아이콘으로 넣었어요");
+        } catch (e) {
+          showToast("사진을 변환하지 못했어요. 다른 사진으로 해보세요");
+        }
+      };
+      img.onerror = function () { showToast("사진을 읽지 못했어요. 다른 사진으로 해보세요"); };
+      img.src = String(reader.result);
+    };
+    reader.onerror = function () { showToast("사진 파일을 열지 못했어요"); };
+    reader.readAsDataURL(file);
   }
 
   /* ── 11. 지도 · 오버레이 ──────────────────── */
@@ -1440,6 +1707,50 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     state.overlays.busEl = null;
     if (state.overlays.popup) { try { state.overlays.popup.setMap(null); } catch (e) {} state.overlays.popup = null; }
   }
+  /* ── 헤딩업(전방 위쪽 고정) ── */
+  function applyMapHeading(deg) {
+    const rot = $("mapRot");
+    if (rot) rot.style.setProperty("--map-hdg", deg + "deg");
+  }
+  // 목표 방향으로 "짧은 쪽"으로만 회전 (359°→0° 랩어라운드에서 한 바퀴 거꾸로 도는 현상 방지).
+  // state.mapHdg 는 0~360으로 접지 않고 연속 각도로 누적해 CSS transition 이 항상 짧은 호를 그리게 한다.
+  function setMapHeadingTarget(target) {
+    const t = isFinite(target) ? target : 0;
+    const curMod = ((state.mapHdg % 360) + 360) % 360;
+    const delta = normAngle(t - curMod);
+    if (Math.abs(delta) < 0.05) {
+      if (t === 0 && state.mapHdg !== 0) {
+        const snap = Math.round(state.mapHdg / 360) * 360;
+        state.mapHdg = snap;
+        applyMapHeading(snap);
+      }
+      return;
+    }
+    state.mapHdg += delta;
+    applyMapHeading(Math.round(state.mapHdg * 10) / 10);
+  }
+  function syncHeadingBtn() {
+    const b = $("headingBtn");
+    if (!b) return;
+    b.classList.toggle("on", state.headingUp);
+    b.setAttribute("aria-pressed", state.headingUp ? "true" : "false");
+    const t = state.headingUp ? "전방 위쪽 고정 (켜짐)" : "정북 고정 (꺼짐)";
+    b.setAttribute("aria-label", t);
+    b.title = t;
+  }
+  function toggleHeadingUp() {
+    state.headingUp = !state.headingUp;
+    setPref(LS_HEADING_UP, state.headingUp ? "1" : "0");
+    syncHeadingBtn();
+    if (state.headingUp && state.preview.playing && state.rt) {
+      setMapHeadingTarget(Math.round(headingAtArc(state.rt, state.preview.arc)));
+    } else if (state.headingUp && state.gps.active && state.gps.heading !== null) {
+      setMapHeadingTarget(Math.round(state.gps.heading));
+    } else {
+      setMapHeadingTarget(0);
+    }
+    showToast(state.headingUp ? "🧭 전방 위쪽 고정 (내비 시야)" : "🧭 정북 고정 (지도 북쪽이 위)");
+  }
   // 버스 아이콘 마커 하나만 사용한다 (GPS 모드에서는 이 아이콘이 곧 내 위치)
   function placeBus(p, heading, mode) {
     const o = state.overlays;
@@ -1449,11 +1760,16 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     el.classList.toggle("gps", mode === "gps");
     el.classList.toggle("sim", mode === "sim");
     el.classList.toggle("idle", mode === "idle");
+    let h = null;
     if (heading !== null && heading !== undefined && isFinite(heading)) {
-      let h = Math.round(heading) % 360;
+      h = Math.round(heading) % 360;
       if (h < 0) h += 360;
       el.style.setProperty("--hdg", h + "deg");
     }
+    // 주행 중(미리보기·GPS)에만 전방 위쪽 회전, 그 외(idle) 또는 정북 모드면 0deg 복귀
+    const drivingMode = (mode === "sim" || mode === "gps");
+    const tgt = (state.headingUp && drivingMode && h !== null) ? h : 0;
+    setMapHeadingTarget(tgt);
   }
   function setBusToCurrentStop() {
     if (!state.rt) return;
@@ -1514,9 +1830,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     // 단일 버스 아이콘 마커 (GPS 위치 겸 주행 아이콘)
     const busEl = document.createElement("div");
     busEl.className = "bus-pin idle";
-    busEl.innerHTML = '<span class="bus-head"></span><span class="bus-ic">🚌</span>';
+    busEl.innerHTML = '<span class="bus-head"></span><span class="bus-ic"></span>';
     const bc = rt.coords[state.currentIdx];
     state.overlays.busEl = busEl;
+    applyBusIcon();
     state.overlays.bus = new K.CustomOverlay({
       map: map,
       position: new K.LatLng(bc.lat, bc.lng),
@@ -1857,7 +2174,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     } else {
       off.classList.add("hidden");
     }
-    if (state.gps.active) maybeAnnounce(gu);
+    if (state.gps.active || state.preview.playing) maybeAnnounce(gu);
   }
   function setDriveChrome() {
     const driving = !!(state.rt && (state.gps.active || state.preview.playing));
@@ -2215,6 +2532,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     pv.rate = speedMps(state.speed);
     pv.tick = 0;
     pv.lastBanner = 0;
+    state.spoken = {};
     if (startArc === pr.startArc && state.currentIdx !== pr.from) {
       state.currentIdx = pr.from;
       setPref(posKey(rt.route.key), pr.from);
@@ -2288,9 +2606,12 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const was = pv.playing;
     pv.playing = false;
     pv.lastTs = 0;
+    state.spoken = {};
     syncSimButton();
     syncFollowUI();
     if (was) {
+      stopSpeaking();
+      setMapHeadingTarget(0);
       if (placeAtStop) setBusToCurrentStop();
       setDriveChrome();
       syncStatus();
@@ -2625,6 +2946,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
         state.speed = sp;
         setPref(LS + "speed", sp);
         syncSpeedUI();
+        state.spoken = {};
         if (state.preview.playing && state.rt) {
           state.preview.rate = speedMps(sp);
         }
@@ -2696,6 +3018,24 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     });
     $("fitBtn").addEventListener("click", fitRouteView);
     $("recenterBtn").addEventListener("click", recenterAction);
+    $("headingBtn").addEventListener("click", toggleHeadingUp);
+
+    $("iconBtn").addEventListener("click", openIconPicker);
+    $("ipClose").addEventListener("click", closeIconPicker);
+    $("iconPicker").addEventListener("click", function (ev) {
+      if (ev.target === $("iconPicker")) closeIconPicker();
+    });
+    $("ipGrid").addEventListener("click", function (ev) {
+      const opt = ev.target.closest ? ev.target.closest(".ip-opt") : null;
+      if (!opt) return;
+      setBusIconType(opt.dataset.icon);
+    });
+    $("ipFile").addEventListener("change", function () {
+      const f = $("ipFile").files && $("ipFile").files[0];
+      handleIconPhotoFile(f);
+      $("ipFile").value = "";
+    });
+    $("ipReset").addEventListener("click", resetBusIcon);
 
     $("keySettingBtn").addEventListener("click", function () {
       showSetup("", state.ready, true);
@@ -2724,13 +3064,18 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   function boot() {
     const sp = getPref(LS + "speed", "normal");
     state.speed = SPEEDS[sp] ? sp : "normal";
-    state.tts = getPref(LS + "tts", "0") === "1";
+    state.tts = getPref(LS + "tts", "1") === "1";
+    state.headingUp = getPref(LS_HEADING_UP, "1") === "1";
+    loadBusIcon();
     state.savedRoutes = loadSavedRoutes();
     bindUi();
     renderChips();
     renderHomeChips();
     syncSpeedUI();
     syncTtsButton();
+    syncHeadingBtn();
+    applyMapHeading(0);
+    applyBusIcon();
 
     const key = getKakaoKey();
     if (!key) {
@@ -2754,7 +3099,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     subPath: subPath,
     headingAtArc: headingAtArc,
     routeKeyOf: routeKeyOf,
-    haversineM: haversineM
+    haversineM: haversineM,
+    SPEEDS: SPEEDS,
+    speedMps: speedMps,
+    busSvg: busSvg,
+    normAngle: normAngle
   };
   try { global.BusNaviCore = CORE; } catch (e) {}
   if (typeof module !== "undefined" && module.exports) {

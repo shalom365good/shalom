@@ -10,11 +10,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -24,6 +27,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.util.Locale;
 
 /**
  * 버스 초보 노선 내비 — 초경량 WebView 래퍼.
@@ -34,6 +38,7 @@ public class MainActivity extends Activity {
     private static final String HOME_URL = "https://shalom365good.github.io/shalom/";
     private static final String HOME_HOST = "shalom365good.github.io";
     private static final int REQ_LOCATION = 1001;
+    private static final int REQ_FILE = 1002;
     private static final long BACK_EXIT_WINDOW_MS = 2000L;
 
     private WebView webView;
@@ -41,6 +46,10 @@ public class MainActivity extends Activity {
     private long lastBackPress = 0L;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
+    private ValueCallback<Uri[]> filePathCallback;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
+    private volatile boolean ttsKoreanOk = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -81,11 +90,16 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        // 파일 선택(input type=file)으로 고른 사진은 content:// URI라서 WebView가 읽을 수 있어야 한다.
+        settings.setAllowContentAccess(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         // userAgentString 은 기본값을 그대로 둔다 (불필요한 접미사로 카카오맵 SDK가 막히지 않도록).
 
         webView.setBackgroundColor(Color.parseColor("#E8EEF3"));
+
+        // 음성 안내: 웹앱이 window.AndroidTTS 로 휴대폰 기본 TTS(한국어)를 쓴다.
+        initTts();
+        webView.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -143,6 +157,23 @@ public class MainActivity extends Activity {
                 // 카메라·마이크 등은 이 앱에서 쓰지 않는다.
                 request.deny();
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                // 버스 아이콘 '내 사진 올리기' 같은 <input type="file" accept="image/*"> 를 앱 안에서 바로 연다.
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(intent, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
         });
 
         if (savedInstanceState != null) {
@@ -150,6 +181,88 @@ public class MainActivity extends Activity {
         } else {
             webView.loadUrl(HOME_URL);
         }
+    }
+
+    private void initTts() {
+        try {
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS && tts != null) {
+                        int r = tts.setLanguage(Locale.KOREAN);
+                        ttsKoreanOk = (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED);
+                        tts.setSpeechRate(1.05f);
+                        ttsReady = true;
+                    } else {
+                        ttsReady = false;
+                    }
+                }
+            });
+        } catch (Exception e) {
+            tts = null;
+            ttsReady = false;
+        }
+    }
+
+    /** 웹앱(index.html)이 쓰는 window.AndroidTTS 어댑터 — 휴대폰 기본 한국어 TTS. */
+    private class TtsBridge {
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return ttsReady && ttsKoreanOk;
+        }
+
+        @JavascriptInterface
+        public void speak(final String text) {
+            if (text == null || text.trim().isEmpty()) {
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (tts != null && ttsReady) {
+                        try {
+                            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "busnavi-" + SystemClock.uptimeMillis());
+                        } catch (Exception e) { }
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (tts != null && ttsReady) {
+                        try { tts.stop(); } catch (Exception e) { }
+                    }
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (filePathCallback != null) {
+                Uri[] result = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int n = data.getClipData().getItemCount();
+                        result = new Uri[n];
+                        for (int i = 0; i < n; i++) {
+                            result[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        result = new Uri[]{ data.getData() };
+                    }
+                }
+                filePathCallback.onReceiveValue(result);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private boolean hasLocationPermission() {
@@ -223,6 +336,16 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) {
+            try { tts.stop(); } catch (Exception e) { }
+            try { tts.shutdown(); } catch (Exception e) { }
+            tts = null;
+            ttsReady = false;
+        }
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
