@@ -245,39 +245,43 @@ input, textarea { font-family: inherit; }
 }
 .sheet-grip .grip-bar { display: block; width: 38px; height: 4px; border-radius: 99px; background: #D1D5DB; }
 .sheet-grip .grip-chev { font-size: 10px; line-height: 1; color: var(--faint); }
+/* v3.2 세로 하단 바: 2단 슬림 구조 — 1행 [← 첫 화면][노선칩][＋ 검색], 2행 [상태·번호][정류장 이름 …][‹ ›]
+   정류장 이름이 ＋ 검색 버튼과 겹치지 않고 화면 폭 전체(화살표 제외)를 써서 길게 보인다 */
 .sheet-peek { padding: 0 8px 6px; flex: 0 0 auto; }
-.peek-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.peek-row { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.peek-r1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.peek-r2 { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .pk-home {
-  flex: 0 0 auto; height: 32px; padding: 0 8px; border-radius: 10px;
+  flex: 0 0 auto; height: 30px; padding: 0 8px; border-radius: 10px;
   border: 1.5px solid var(--up); background: #EFFBFD; color: var(--up-dark);
   font-size: 11.5px; font-weight: 800; white-space: nowrap; cursor: pointer;
 }
 .pk-home:active { transform: scale(.96); }
-.route-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; -webkit-overflow-scrolling: touch; flex: 0 0 auto; max-width: 132px; }
+.route-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-width: 0; max-width: none; }
 .route-tabs::-webkit-scrollbar { display: none; }
 .route-chip-wrap { flex: 0 0 auto; display: inline-flex; align-items: center; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
 .route-chip-wrap.active { border-color: var(--up); background: rgba(0,153,184,.09); }
-.route-tab { flex: 0 0 auto; height: 30px; padding: 0 5px 0 8px; border: 0; border-radius: 10px; background: transparent; color: #374151; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.route-tab { flex: 0 0 auto; height: 28px; padding: 0 5px 0 8px; border: 0; border-radius: 10px; background: transparent; color: #374151; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .route-chip-wrap.active .route-tab { color: var(--up-dark); }
-.route-tab-del { flex: 0 0 auto; width: 22px; height: 30px; border: 0; background: transparent; color: var(--faint); font-size: 14px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0 3px 0 0; }
+.route-tab-del { flex: 0 0 auto; width: 22px; height: 28px; border: 0; background: transparent; color: var(--faint); font-size: 14px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0 3px 0 0; }
 .route-tab-del:active { color: #DC2626; }
-.route-tab.add { border: 1.5px dashed var(--up); color: var(--up-dark); background: #fff; height: 30px; padding: 0 8px; font-size: 12px; }
-.peek-stop { flex: 1 1 0; min-width: 0; overflow: hidden; }
-.peek-meta { display: flex; align-items: center; gap: 4px; line-height: 1; }
-.peek-meta .badge { font-size: 9.5px; padding: 1px 5px; }
-.peek-meta .step { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-tab.add { border: 1.5px dashed var(--up); color: var(--up-dark); background: #fff; height: 28px; padding: 0 8px; font-size: 12px; }
+.peek-stop { flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 5px; }
+.peek-meta { display: flex; align-items: center; gap: 3px; line-height: 1; flex: 0 0 auto; }
+.peek-meta .badge { font-size: 10px; padding: 2px 6px; white-space: nowrap; }
+.peek-meta .step { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .badge { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
 .b-up { background: rgba(0,153,184,.12); color: var(--up-dark); }
 .b-turn { background: rgba(217,119,6,.14); color: #B45309; }
 .b-down { background: rgba(5,150,105,.12); color: var(--down-dark); }
 .step { font-size: 11px; color: var(--muted); font-weight: 600; }
-.cur-name { font-size: 14px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.cur-name { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
 .next-line { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .next-line strong { color: var(--ink); font-weight: 700; }
 #sheet.collapsed .next-line { display: none; }
 .nav-btns { display: flex; gap: 4px; flex: 0 0 auto; }
 .nav-btns button {
-  width: 34px; height: 34px; border-radius: 11px; padding: 0;
+  width: 32px; height: 32px; border-radius: 11px; padding: 0;
   border: 1.5px solid var(--line); background: #fff; color: var(--ink);
   font-size: 19px; font-weight: 700; line-height: 1;
   cursor: pointer;
@@ -637,7 +641,7 @@ body:not(.route-active) #statusChip { display: none !important; }
 .ip-note { margin: 8px 2px 0; font-size: 11px; color: var(--muted); line-height: 1.45; }
 .sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
-/* ── 목소리 고르기 (무료 TTS 5종 + AI 보이스팩 4종) ── */
+/* ── 목소리 고르기 (무료 TTS 기본 1종 + AI 보이스팩 10종) ── */
 #voicePicker {
   position: fixed; inset: 0; z-index: 92;
   display: flex; align-items: flex-end; justify-content: center;
@@ -670,6 +674,9 @@ body:not(.route-active) #statusChip { display: none !important; }
 .vp-opt.sel .vp-radio { border-color: #00A859; background: radial-gradient(circle, #00A859 0 42%, #fff 46% 100%); }
 .vp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .vp-name { font-size: 13px; font-weight: 800; line-height: 1.25; }
+.vp-sex { display: inline-block; font-size: 10px; font-weight: 800; line-height: 1.3; padding: 1px 6px; border-radius: 99px; vertical-align: 1px; white-space: nowrap; }
+.vp-sex.m { background: rgba(37,99,235,.12); color: #1D4ED8; }
+.vp-sex.f { background: rgba(219,39,119,.12); color: #BE185D; }
 .vp-desc { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
 .vp-play {
   flex: 0 0 auto; width: 36px; border: 0; border-radius: 11px; background: var(--fill);
@@ -677,8 +684,8 @@ body:not(.route-active) #statusChip { display: none !important; }
 }
 .vp-play:active { transform: scale(.95); }
 .vp-sliders { margin-top: 6px; padding: 7px 9px; border-radius: 12px; background: var(--fill); display: flex; flex-direction: column; gap: 5px; }
-.vp-sliders label { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #374151; }
-.vp-sliders label span { flex: 0 0 42px; }
+.vp-sliders label { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #374151; white-space: nowrap; flex-wrap: nowrap; }
+.vp-sliders label span { flex: 0 0 auto; min-width: 46px; white-space: nowrap; word-break: keep-all; }
 .vp-sliders input[type=range] { flex: 1; min-width: 0; accent-color: #0099B8; }
 .vp-sliders em { font-style: normal; flex: 0 0 34px; text-align: right; color: var(--up-dark); font-weight: 800; }
 .vp-note { margin: 8px 2px 0; font-size: 10.5px; color: var(--muted); line-height: 1.45; }
@@ -711,36 +718,68 @@ body:not(.route-active) #statusChip { display: none !important; }
   .nb-dist { font-size: 12.5px; line-height: 1.2; }
   .nb-detail, .nb-next, .nb-stops { display: none; }
   .nb-off { margin-top: 2px; font-size: 10px; }
-  #topBar { right: calc(var(--sideW, 184px) + 8px); top: calc(env(safe-area-inset-top) + 6px); }
+  #topBar { right: calc(var(--sideW, 138px) + 8px); top: calc(env(safe-area-inset-top) + 6px); }
   .legend-pill { display: none; }
-  #mapCtrl { right: calc(var(--sideW, 184px) + 8px); top: calc(env(safe-area-inset-top) + 6px); gap: 5px; }
+  #mapCtrl { right: calc(var(--sideW, 138px) + 8px); top: calc(env(safe-area-inset-top) + 6px); gap: 5px; }
   #mapCtrl button { width: 34px; height: 34px; border-radius: 10px; font-size: 15px; }
-  /* 오른쪽 패널 (하단 바를 옆으로 옮김) */
+  /* 오른쪽 패널 (하단 바를 옆으로 옮김) — v3.2: 기존 184px/292px의 약 3/4 크기(138px/219px)로 축소 */
   #sheet {
     left: auto; right: 0; top: 0; bottom: 0;
-    width: 184px; max-width: none; max-height: none;
-    border-radius: 16px 0 0 16px;
-    box-shadow: -6px 0 22px rgba(15,23,42,.16);
+    width: 138px; max-width: none; max-height: none;
+    border-radius: 12px 0 0 12px;
+    box-shadow: -5px 0 18px rgba(15,23,42,.15);
   }
-  #sheet.collapsed { width: 184px; }
-  #sheet:not(.collapsed) { width: 292px; max-width: 46vw; }
-  .sheet-grip { padding: 3px 0 1px; }
-  .sheet-grip .grip-bar { width: 28px; height: 3px; }
-  .sheet-peek { padding: 0 8px 8px; }
-  .peek-row { flex-direction: column; align-items: stretch; gap: 6px; }
-  .pk-home { width: 100%; height: 32px; text-align: left; }
-  .route-tabs { max-width: none; overflow-x: auto; }
-  .peek-stop { flex: 0 0 auto; }
-  .cur-name { font-size: 15px; white-space: normal; word-break: keep-all; }
+  #sheet.collapsed { width: 138px; }
+  #sheet:not(.collapsed) { width: 219px; max-width: 36vw; }
+  .sheet-grip { padding: 2px 0 1px; }
+  .sheet-grip .grip-bar { width: 22px; height: 3px; }
+  .sheet-grip .grip-chev { font-size: 8px; }
+  .sheet-peek { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; }
+  .peek-row, .peek-r1, .peek-r2 { display: contents; }
+  .pk-home { order: 0; width: 100%; height: 24px; padding: 0 6px; border-radius: 8px; font-size: 9.5px; text-align: left; }
+  .route-tabs { order: 1; flex: 0 0 auto; max-width: none; flex-wrap: wrap; overflow-x: visible; gap: 3px; }
+  .route-chip-wrap { border-radius: 8px; }
+  .route-tab { height: 21px; padding: 0 4px 0 6px; font-size: 9.5px; border-radius: 8px; }
+  .route-tab-del { width: 17px; height: 21px; font-size: 11px; padding: 0 2px 0 0; }
+  .route-tab.add { height: 21px; padding: 0 5px; font-size: 9.5px; }
+  .peek-stop { order: 2; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow: visible; }
+  .peek-meta { gap: 3px; }
+  .peek-meta .badge { font-size: 8px; padding: 1px 4px; }
+  .peek-meta .step { font-size: 8.5px; }
+  .cur-name { flex: none; font-size: 11.5px; white-space: normal; word-break: keep-all; line-height: 1.28; }
+  .next-line { order: 3; font-size: 10px; margin-top: 0; }
+  .nav-btns { order: 4; gap: 4px; width: 100%; }
+  .nav-btns button { flex: 1 1 0; width: auto; height: 26px; font-size: 13.5px; border-radius: 8px; }
   #sheet.collapsed .next-line { display: block; }
-  .nav-btns { gap: 5px; }
-  .nav-btns button { flex: 1 1 0; width: auto; height: 36px; font-size: 17px; }
   #sheet.collapsed .sheet-body { display: none; }
+  /* 펼친 패널(219px) 내부도 3/4 스케일 */
+  .sheet-body { padding: 8px 8px 10px; }
+  .meta-grid { gap: 4px; margin: 0 0 7px; }
+  .meta-item { padding: 5px 6px; font-size: 9px; border-radius: 8px; }
+  .meta-item b { font-size: 10px; }
+  .chip { font-size: 9.5px; padding: 5px 8px; border-width: 1px; }
+  .memo-block { margin-top: 7px; }
+  .memo-head { font-size: 10px; margin-bottom: 4px; }
+  .memo-head em { font-size: 9px; }
+  #memoInput { font-size: 11px; min-height: 42px; padding: 6px 7px; border-radius: 9px; }
+  .list-head { margin: 9px 0 5px; }
+  .list-head h3 { font-size: 11px; }
+  #listCount { font-size: 9.5px; }
+  #searchInput { height: 30px; font-size: 10.5px; padding: 0 8px; border-radius: 8px; }
+  .filter-row { gap: 4px; margin: 5px 0; }
+  .stop-row { gap: 6px; padding: 5px 4px; border-radius: 8px; }
+  .row-num { flex-basis: 19px; height: 19px; font-size: 8.5px; border-radius: 6px; }
+  .row-name { font-size: 10.5px; }
+  .row-meta { font-size: 8.5px; }
+  .list-empty { font-size: 10.5px; padding: 12px 2px; }
+  .foot-note { font-size: 9.5px; margin-top: 9px; padding-top: 7px; line-height: 1.45; }
+  .foot-note .quiet { font-size: 8.5px; }
+  .link-btn { font-size: 9.5px; padding: 3px 0; }
   #floatBar { left: 8px; transform: none; bottom: calc(env(safe-area-inset-bottom) + 8px); }
   #statusChip {
     left: 8px; right: auto; margin: 0; text-align: left;
     bottom: calc(env(safe-area-inset-bottom) + 58px);
-    max-width: calc(100% - var(--sideW, 184px) - 18px);
+    max-width: calc(100% - var(--sideW, 138px) - 18px);
   }
   #toast { top: calc(env(safe-area-inset-top) + 54px); }
   #voicePicker { align-items: center; padding: 8px; }
@@ -809,21 +848,25 @@ body:not(.route-active) #statusChip { display: none !important; }
     </button>
     <div class="sheet-peek">
       <div class="peek-row">
-        <button id="homeBtn" class="pk-home" type="button" aria-label="첫 화면으로">← 첫 화면</button>
-        <div class="route-tabs" id="routeTabs" role="tablist" aria-label="내 노선"></div>
-        <div class="peek-stop">
-          <div class="peek-meta">
-            <span class="badge b-up" id="phaseBadge">상행</span>
-            <span class="step" id="stepCounter">1 / 1</span>
-          </div>
-          <div class="cur-name" id="curName">불러오는 중…</div>
-          <div class="next-line" id="nextLine"></div>
+        <div class="peek-r1">
+          <button id="homeBtn" class="pk-home" type="button" aria-label="첫 화면으로">← 첫 화면</button>
+          <div class="route-tabs" id="routeTabs" role="tablist" aria-label="내 노선"></div>
         </div>
-        <div class="nav-btns">
-          <button id="prevBtn" type="button" aria-label="이전 정류장">‹</button>
-          <button id="nextBtn" type="button" aria-label="다음 정류장">›</button>
+        <div class="peek-r2">
+          <div class="peek-stop">
+            <div class="peek-meta">
+              <span class="badge b-up" id="phaseBadge">상행</span>
+              <span class="step" id="stepCounter">1 / 1</span>
+            </div>
+            <div class="cur-name" id="curName">불러오는 중…</div>
+          </div>
+          <div class="nav-btns">
+            <button id="prevBtn" type="button" aria-label="이전 정류장">‹</button>
+            <button id="nextBtn" type="button" aria-label="다음 정류장">›</button>
+          </div>
         </div>
       </div>
+      <div class="next-line" id="nextLine"></div>
     </div>
     <div class="sheet-body" id="sheetBody">
       <div class="meta-grid" id="routeMeta"></div>
@@ -893,7 +936,7 @@ body:not(.route-active) #statusChip { display: none !important; }
         <label><span>높낮이</span><input id="vpPitch" type="range" min="0.5" max="2" step="0.05" value="1"><em id="vpPitchVal">1.00</em></label>
         <label><span>말 속도</span><input id="vpRate" type="range" min="0.5" max="2" step="0.05" value="1.05"><em id="vpRateVal">1.05</em></label>
       </div>
-      <div class="vp-sec"><b>② AI 캐릭터 보이스팩</b><span>미리 만든 고품질 MP3 · 정류장 이름만 TTS로 이어서 읽어요</span></div>
+      <div class="vp-sec"><b>② AI 캐릭터 보이스팩</b><span>남·여 5쌍 총 10종 · 미리 만든 고품질 MP3 · 정류장 이름만 TTS로 이어서 읽어요</span></div>
       <div class="vp-list" id="vpPacks"></div>
       <p class="vp-note">보이스팩은 회전·정류장·출발 안내가 짧은 MP3로 들어 있어 인터넷이 느려도 바로 나와요. 파일을 못 읽으면 같은 캐릭터의 무료 TTS로 자동으로 바뀌어요. 유명인의 목소리를 복제한 것이 아니라 새로 만든 캐릭터 목소리예요.</p>
     </div>
@@ -1029,26 +1072,38 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return '<svg class="arw arw-' + k + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW_PATHS[k] + '"/></svg>';
   }
 
-  /* ── 1d. 목소리: 무료 즉시 TTS 5종 + AI 캐릭터 보이스팩 4종 ── */
+  /* ── 1d. 목소리: 무료 즉시 TTS 기본 1종 + AI 캐릭터 보이스팩 10종(남·여 5쌍) ── */
   const LS_VOICE_MODE = LS + "voiceMode";
   const LS_VOICE_STYLE = LS + "voiceStyle";
   const LS_VOICE_PACK = LS + "voicePack";
   const LS_VOICE_PITCH = LS + "voicePitch";
   const LS_VOICE_RATE = LS + "voiceRate";
   const VOICE_PACK_KEYS = ["straight", "left", "right", "uturn", "arrive", "start"];
+  // ① 무료 즉시 TTS: v3.2부터 '기본' 하나만 (나머지 캐릭터 프리셋 4종은 AI 보이스팩으로 옮김)
   const VOICE_STYLES = {
-    basic: { label: "기본", desc: "또렷한 표준 한국어 아나운서", pitch: 1.0, rate: 1.05 },
-    dialect: { label: "사투리 아재", desc: "정겨운 사투리, 살짝 낮은 목소리", pitch: 0.82, rate: 1.0 },
-    handsome: { label: "훈남 중저음", desc: "다정하고 든든한 중저음", pitch: 0.72, rate: 0.95 },
-    kid: { label: "장난꾸러기 꼬맹이", desc: "높고 신나는 꼬맹이", pitch: 1.45, rate: 1.12 },
-    mc: { label: "하이텐션 예능 MC", desc: "빠르고 신나는 예능 진행", pitch: 1.12, rate: 1.3 }
+    basic: { label: "기본", desc: "또렷한 표준 한국어 아나운서", pitch: 1.0, rate: 1.05 }
   };
+  // ② AI 캐릭터 보이스팩 10종 = 남/여 5쌍 (경상도·중저음·꼬맹이·예능 MC·전라도)
+  //   tone: MP3를 못 읽었을 때 같은 캐릭터 문체의 무료 TTS로 대신 읽을 문체 키
+  //   pitch/rate: 정류장 이름 이어 읽기·대체 TTS에 쓰는 값 (MP3 자체 보정과 같은 느낌)
   const VOICE_PACKS = {
-    dialect: { label: "사투리 아재", desc: "경상도 사투리 아재의 정겨운 한마디" },
-    handsome: { label: "훈남 중저음", desc: "천천히, 다정하게 안내하는 중저음" },
-    kid: { label: "장난꾸러기 꼬맹이", desc: "높고 신나는 꼬맹이 목소리" },
-    mc: { label: "하이텐션 예능 MC", desc: "신나게 몰아가는 예능 진행자" }
+    dialect: { name: "경상도 사투리", sex: "남", desc: "정겨운 경상도 아재의 투박한 한마디", pitch: 0.82, rate: 1.0, tone: "dialect" },
+    dialect_f: { name: "경상도 사투리", sex: "여", desc: "활기 넘치는 경상도 아주머니", pitch: 1.02, rate: 1.0, tone: "dialect" },
+    handsome: { name: "훈남 중저음", sex: "남", desc: "천천히, 다정하게 안내하는 중저음", pitch: 0.72, rate: 0.95, tone: "handsome" },
+    handsome_f: { name: "다정 중저음", sex: "여", desc: "포근하고 차분한 중저음", pitch: 0.88, rate: 0.95, tone: "handsome" },
+    kid_m: { name: "장난꾸러기 꼬맹이", sex: "남", desc: "높고 신나는 남자아이 목소리", pitch: 1.45, rate: 1.12, tone: "kid" },
+    kid_f: { name: "장난꾸러기 꼬맹이", sex: "여", desc: "높고 신나는 여자아이 목소리", pitch: 1.45, rate: 1.12, tone: "kid" },
+    mc: { name: "하이텐션 예능 MC", sex: "남", desc: "신나게 몰아가는 남자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
+    mc_f: { name: "하이텐션 예능 MC", sex: "여", desc: "신나게 몰아가는 여자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
+    jeolla_m: { name: "전라도 사투리", sex: "남", desc: "아따~ 구수한 전라도 아재", pitch: 0.9, rate: 1.0, tone: "jeolla" },
+    jeolla_f: { name: "전라도 사투리", sex: "여", desc: "잉~ 정다운 전라도 아주머니", pitch: 1.05, rate: 1.0, tone: "jeolla" }
   };
+  Object.keys(VOICE_PACKS).forEach(function (k) {
+    VOICE_PACKS[k].label = VOICE_PACKS[k].name + " · " + VOICE_PACKS[k].sex;
+  });
+  // 예전 저장값 마이그레이션: 없어진 꼬맹이 팩 키(kid)는 같은 음원의 kid_f로, 사라진 무료 TTS 프리셋은 기본으로
+  const VOICE_PACK_ALIAS = { kid: "kid_f", jeolla: "jeolla_m" };
+  const VOICE_STYLE_ALIAS = { dialect: "basic", handsome: "basic", kid: "basic", mc: "basic" };
 
   /* ── 2. 유틸 ─────────────────────────────── */
   function $(id) { return document.getElementById(id); }
@@ -1714,7 +1769,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     try { if (hasWebTts() && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (e) {}
   }
 
-  /* ── 10a. 목소리 문장 만들기 (무료 TTS 5가지 캐릭터 문체) ── */
+  /* ── 10a. 목소리 문장 만들기 (기본 + 보이스팩 캐릭터별 대체 문체) ── */
   function voiceLine(style, ev, d) {
     d = d || {};
     const dist = d.dist || 50;
@@ -1746,6 +1801,12 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       if (ev === "start") return "자, 오늘의 노선! 지금 출발합니다!";
       return "레츠 고! 직진입니다!";
     }
+    if (style === "jeolla") {
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "아따, 곧 " + label + "이여라우!" : "아따, " + dist + "미터 앞 " + label + "이여라우!";
+      if (ev === "arrive") return "곧 " + name + " 정류장 들어간다우~";
+      if (ev === "start") return "자, 인자 출발하자우! 안전하게 가보자우.";
+      return "아따, 그냥 곧장 직진하셔라우!";
+    }
     if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "잠시 후 " + label + "입니다." : "약 " + dist + "미터 앞 " + label + "입니다.";
     if (ev === "arrive") return "곧 " + name + " 정류장입니다.";
     if (ev === "start") return "주행 안내를 시작합니다. 안전운전하세요.";
@@ -1757,7 +1818,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   // AI 보이스팩 MP3 재생. 로딩 실패·오프라인이면 같은 캐릭터 문체의 무료 TTS로 자동 대체.
   function playVoicePack(key, fallbackText, onEnd) {
     const pack = state.voice.pack;
-    const st = VOICE_STYLES[pack] || VOICE_STYLES.basic;
+    const st = VOICE_PACKS[pack] || VOICE_PACKS.dialect;
     const fail = function () {
       speak(fallbackText, true, { pitch: st.pitch, rate: st.rate });
     };
@@ -1785,13 +1846,15 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   function announceEvent(ev, data) {
     if (!state.tts) return;
     data = data || {};
-    const style = state.voice.style || "basic";
-    const text = voiceLine(style, ev, data);
     if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
+      const pk = VOICE_PACKS[state.voice.pack];
+      const text = voiceLine(pk.tone, ev, data);
       const follow = (ev === "arrive" && data.name) ? data.name + " 정류장" : null;
-      playVoicePack(ev, text, follow ? function () { speak(follow, true, { pitch: state.voice.pitch, rate: state.voice.rate }); } : null);
+      playVoicePack(ev, text, follow ? function () { speak(follow, true, { pitch: pk.pitch, rate: pk.rate }); } : null);
       return;
     }
+    const style = state.voice.style || "basic";
+    const text = voiceLine(style, ev, data);
     speak(text, true, { pitch: state.voice.pitch, rate: state.voice.rate });
   }
   function maybeAnnounce(gu) {
@@ -1851,21 +1914,30 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
   }
 
-  /* ── 10c. 목소리 고르기 (무료 TTS 5종 + AI 보이스팩 4종) ── */
+  /* ── 10c. 목소리 고르기 (무료 TTS 기본 1종 + AI 보이스팩 10종) ── */
   function voiceLabel() {
     if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) return "AI " + VOICE_PACKS[state.voice.pack].label;
     return VOICE_STYLES[state.voice.style].label;
   }
+  function resolveVoicePrefs(modeRaw, styleRaw, packRaw) {
+    const mode = modeRaw === "pack" ? "pack" : "tts";
+    let style = styleRaw || "basic";
+    if (!VOICE_STYLES[style]) style = VOICE_STYLE_ALIAS[style] || "basic";
+    if (!VOICE_STYLES[style]) style = "basic";
+    let pack = packRaw || "dialect";
+    if (!VOICE_PACKS[pack] && VOICE_PACK_ALIAS[pack]) pack = VOICE_PACK_ALIAS[pack];
+    if (!VOICE_PACKS[pack]) pack = "dialect";
+    return { mode: mode, style: style, pack: pack };
+  }
   function loadVoicePrefs() {
     const v = state.voice;
-    v.mode = getPref(LS_VOICE_MODE, "tts") === "pack" ? "pack" : "tts";
-    const style = getPref(LS_VOICE_STYLE, "basic");
-    v.style = VOICE_STYLES[style] ? style : "basic";
-    const pack = getPref(LS_VOICE_PACK, "dialect");
-    v.pack = VOICE_PACKS[pack] ? pack : "dialect";
-    v.pitch = clampNum(getPref(LS_VOICE_PITCH, VOICE_STYLES[v.style].pitch), 0.5, 2, VOICE_STYLES[v.style].pitch);
-    v.rate = clampNum(getPref(LS_VOICE_RATE, VOICE_STYLES[v.style].rate), 0.5, 2, VOICE_STYLES[v.style].rate);
-    if (v.mode === "pack") v.style = v.pack;
+    const r = resolveVoicePrefs(getPref(LS_VOICE_MODE, "tts"), getPref(LS_VOICE_STYLE, "basic"), getPref(LS_VOICE_PACK, "dialect"));
+    v.mode = r.mode;
+    v.style = r.style;
+    v.pack = r.pack;
+    const st = v.mode === "pack" ? VOICE_PACKS[v.pack] : VOICE_STYLES[v.style];
+    v.pitch = clampNum(getPref(LS_VOICE_PITCH, st.pitch), 0.5, 2, st.pitch);
+    v.rate = clampNum(getPref(LS_VOICE_RATE, st.rate), 0.5, 2, st.rate);
   }
   function saveVoice() {
     setPref(LS_VOICE_MODE, state.voice.mode);
@@ -1909,10 +1981,12 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     stylesBox.innerHTML = h;
     let p = "";
     Object.keys(VOICE_PACKS).forEach(function (k) {
+      const pk = VOICE_PACKS[k];
+      const sexCls = pk.sex === "여" ? "f" : "m";
       p += '<div class="vp-row"><button type="button" class="vp-opt" data-vpack="' + k + '" aria-pressed="false">' +
         '<span class="vp-radio" aria-hidden="true"></span>' +
-        '<span class="vp-txt"><span class="vp-name">🎁 ' + VOICE_PACKS[k].label + ' 보이스팩</span><span class="vp-desc">' + VOICE_PACKS[k].desc + '</span></span></button>' +
-        '<button type="button" class="vp-play" data-vplay="pack:' + k + '" aria-label="' + VOICE_PACKS[k].label + ' 보이스팩 미리 듣기">▶</button></div>';
+        '<span class="vp-txt"><span class="vp-name">🎁 ' + pk.name + ' · <span class="vp-sex ' + sexCls + '">' + pk.sex + '</span></span><span class="vp-desc">' + pk.desc + '</span></span></button>' +
+        '<button type="button" class="vp-play" data-vplay="pack:' + k + '" aria-label="' + pk.label + ' 보이스팩 미리 듣기">▶</button></div>';
     });
     $("vpPacks").innerHTML = p;
     $("vpPitch").value = state.voice.pitch;
@@ -1944,28 +2018,30 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   }
   function selectVoicePack(k) {
     if (!VOICE_PACKS[k]) return;
+    const pk = VOICE_PACKS[k];
     state.voice.mode = "pack";
     state.voice.pack = k;
-    state.voice.style = k;
-    state.voice.pitch = VOICE_STYLES[k].pitch;
-    state.voice.rate = VOICE_STYLES[k].rate;
+    state.voice.pitch = pk.pitch;
+    state.voice.rate = pk.rate;
     saveVoice(); renderVoicePicker(); syncVoiceBtn(); preloadVoicePack(k);
-    showToast("목소리: " + VOICE_PACKS[k].label + " AI 보이스팩");
+    showToast("목소리: " + pk.label + " AI 보이스팩");
   }
   function previewVoice(spec) {
     const parts = String(spec || "").split(":");
     const kind = parts[0], k = parts[1];
     stopSpeaking();
     if (kind === "pack" && VOICE_PACKS[k]) {
+      const pk = VOICE_PACKS[k];
+      const fb = voiceLine(pk.tone, "left", { dist: 50, label: "좌회전", dir: "left", soon: true });
       try {
         const a = new Audio(packUrl(k, "left"));
         state.previewAudio = a;
         const pr = a.play();
         if (pr && typeof pr.catch === "function") pr.catch(function () {
-          speak(voiceLine(k, "left", { dist: 50, label: "좌회전", dir: "left", soon: true }), true, { pitch: VOICE_STYLES[k].pitch, rate: VOICE_STYLES[k].rate });
+          speak(fb, true, { pitch: pk.pitch, rate: pk.rate });
         });
       } catch (e) {
-        speak(voiceLine(k, "left", { dist: 50, label: "좌회전", dir: "left", soon: true }), true, { pitch: VOICE_STYLES[k].pitch, rate: VOICE_STYLES[k].rate });
+        speak(fb, true, { pitch: pk.pitch, rate: pk.rate });
       }
       return;
     }
@@ -3551,6 +3627,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     voiceLine: voiceLine,
     VOICE_STYLES: VOICE_STYLES,
     VOICE_PACKS: VOICE_PACKS,
+    VOICE_PACK_KEYS: VOICE_PACK_KEYS,
+    VOICE_PACK_ALIAS: VOICE_PACK_ALIAS,
+    VOICE_STYLE_ALIAS: VOICE_STYLE_ALIAS,
+    resolveVoicePrefs: resolveVoicePrefs,
     nearestOnPathRange: nearestOnPathRange,
     nearestOnPathPreferred: nearestOnPathPreferred,
     pointAtArc: pointAtArc,
