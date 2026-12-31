@@ -1059,6 +1059,12 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   };
   const OFF_ROUTE_M = 150;      // 이보다 멀어지면 "노선에서 벗어남"
   const SEARCH_LIMIT = 30;      // 검색 결과 최대 표시 개수
+  /* v3.3 정류장 진입 3단계 · 다음역 · 미리보기 1초 정차 */
+  const DWELL_MS = 1000;        // 미리보기: 정류장 도착 후 1초(1000ms) 정차
+  const STOP_PASS_EPS_M = 0.5;  // 이만큼 더 지나가면 정류장을 '통과'한 것으로 보고 다음역으로 전환
+  const ANN_PRE_MAX_M = 280;    // 1단계 사전 예고(미리 정류장명): 정류장까지 최대 280m 남았을 때
+  const ANN_ENTER_MAX_M = 75;   // 2단계 진입 안내: 정류장까지 최대 75m 남았을 때
+  const ANN_MIN_STAGE_GAP_MS = 600; // 1단계 발화 뒤 2단계까지 최소 시간 간격(빠른 미리보기에서도 뭉개지지 않게)
 
   /* ── 1c. 방향 화살표 SVG (헤딩업/정북 모드와 무관하게 항상 고정 방향) ── */
   const ARROW_PATHS = {
@@ -1498,7 +1504,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   }
 
   /* ── 6. 실시간 내비 안내 계산 ─────────────── */
-  function computeGuidance(rt, arc) {
+  function computeGuidance(rt, arc, rng) {
     const stops = rt.stops;
     const N = stops.length;
     let man = null, manDist = Infinity;
@@ -1506,9 +1512,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       const m = rt.maneuvers[i];
       if (m.arc > arc + 12) { man = m; manDist = m.arc - arc; break; }
     }
+    const from = rng ? rng.from : 0;
+    const to = rng ? rng.to : N - 1;
     let nextIdx = -1;
-    for (let i = 0; i < N; i++) {
-      if (rt.stopArc[i] > arc + 10) { nextIdx = i; break; }
+    for (let i = from; i <= to; i++) {
+      if (rt.stopArc[i] + STOP_PASS_EPS_M > arc) { nextIdx = i; break; }
     }
     let stopText;
     let nextStopDist = Infinity;
@@ -1519,7 +1527,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       stopText = "다음 정류장 없음 · 구간 끝";
     }
     let remainText;
-    if (rt.hasDown && arc < rt.turnArc - 5) {
+    if (rt.hasDown && arc < rt.turnArc + STOP_PASS_EPS_M) {
       const n = Math.max(0, rt.turnIdx - (nextIdx >= 0 ? nextIdx : rt.turnIdx) + 1);
       remainText = "회차지까지 " + n + "정류장 · " + stops[rt.turnIdx].name;
     } else {
@@ -1558,6 +1566,113 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     };
   }
 
+  /* ── 6b. v3.3 정류장 진입 3단계 · 다음역 · 1초 정차 ─────────── */
+  // 1단계 사전 예고(pre) / 2단계 진입 안내(arrive) 발화 거리 기준
+  //   · 긴 구간: 정류장 280m 전에 사전 예고, 75m 전에 진입 안내
+  //   · 짧은 도심 구간(gap < 약 305m): 직전 정류장을 떠나 출발 직후(gap-25m 남았을 때)로 앞당기고,
+  //     진입 안내는 gap의 22% 남았을 때(최소 10m)로 당겨 두 단계 사이 최소 간격을 확보한다
+  function announceThresholds(rt, idx) {
+    const prevArc = idx > 0 ? rt.stopArc[idx - 1] : 0;
+    const gap = Math.max(1, rt.stopArc[idx] - prevArc);
+    const enter = Math.min(ANN_ENTER_MAX_M, Math.max(10, gap * 0.22));
+    const minSep = Math.min(40, gap * 0.45);
+    let pre = Math.max(enter + minSep, gap - 25);
+    if (pre > ANN_PRE_MAX_M) pre = ANN_PRE_MAX_M;
+    if (pre > gap - 1) pre = gap - 1;
+    if (pre < enter + 0.5) pre = Math.min(gap - 1, enter + 0.5);
+    return { gap: gap, pre: pre, enter: enter };
+  }
+  // 지금 주행 중 '초점' 정류장: 아직 통과하지 않은 다음 정류장(또는 미리보기 1초 정차 중인 정류장)
+  //   mode: "next"(다음역 접근) | "dwell"(미리보기 정차 중) | "turn"(회차지) | "end"(종점)
+  function computeStopFocus(rt, arc, rng, dwellIdx) {
+    const from = rng.from, to = rng.to;
+    if (dwellIdx !== undefined && dwellIdx !== null && dwellIdx >= 0) {
+      let mode = "dwell";
+      if (dwellIdx === to) mode = (rt.hasDown && dwellIdx === rt.turnIdx) ? "turn" : "end";
+      return { idx: dwellIdx, mode: mode, dist: 0 };
+    }
+    let idx = -1;
+    for (let i = from; i <= to; i++) {
+      if (rt.stopArc[i] + STOP_PASS_EPS_M > arc) { idx = i; break; }
+    }
+    if (idx >= 0) return { idx: idx, mode: "next", dist: Math.max(0, rt.stopArc[idx] - arc) };
+    const last = to;
+    return { idx: last, mode: (rt.hasDown && last === rt.turnIdx) ? "turn" : "end", dist: 0 };
+  }
+  // 정류장 1→2단계 안내 판단(순수 함수). stageMap[idx:routeKey] = 1(사전 예고 완료) / 2(진입 안내 완료)
+  function stopAnnounceStep(rt, arc, rng, dwellIdx, stageMap, routeKey, nowMs, lastAt) {
+    const focus = computeStopFocus(rt, arc, rng, dwellIdx);
+    if (!focus || (focus.mode !== "next" && focus.mode !== "dwell")) return null;
+    const idx = focus.idx;
+    if (idx < rng.from || idx > rng.to) return null;
+    const key = idx + ":" + routeKey;
+    const stage = stageMap[key] || 0;
+    const th = announceThresholds(rt, idx);
+    const rem = focus.mode === "dwell" ? 0 : Math.max(0, rt.stopArc[idx] - arc);
+    const name = rt.route.stops[idx].name.replace(/\./g, " ");
+    if (stage < 1 && rem <= th.pre && rem > 0.5) {
+      stageMap[key] = 1;
+      return { stage: 1, idx: idx, rem: rem, name: name, th: th };
+    }
+    if (stage >= 1 && stage < 2 && rem <= th.enter) {
+      if (focus.mode === "next" && nowMs - (lastAt || 0) < ANN_MIN_STAGE_GAP_MS) return null;
+      stageMap[key] = 2;
+      return { stage: 2, idx: idx, rem: rem, name: name, th: th };
+    }
+    return null;
+  }
+  // 미리보기 한 프레임 전진(순수 계산): 이동 → 정류장 도착 시 정확히 그 arc에 멈춰 DWELL_MS(1000ms) 정차 → 출발
+  //   반환 { arrived, departed, finished, moved } : 도착/출발한 정류장 idx, 마지막 정류장 정차까지 끝났으면 finished
+  function previewStepCore(pv, rt, rng, dtSec, nowMs) {
+    const out = { arrived: -1, departed: -1, finished: false, moved: false };
+    if (pv.dwellIdx >= 0) {
+      if (nowMs < pv.dwellUntil) return out;            // 정차 중: 위치 고정
+      const idx = pv.dwellIdx;
+      pv.dwellIdx = -1;
+      pv.dwellUntil = 0;
+      out.departed = idx;                                // 1초 정차 끝 → 출발
+      // 출발한 정류장을 '통과'한 위치로 살짝 넘겨 다음 정류장을 향하게 한다
+      pv.arc = rt.stopArc[idx] + STOP_PASS_EPS_M + 0.01;
+      if (idx >= rng.to) { out.finished = true; return out; }
+      return out;
+    }
+    let target = -1;
+    for (let i = rng.from; i <= rng.to; i++) {
+      if (rt.stopArc[i] + STOP_PASS_EPS_M > pv.arc) { target = i; break; }
+    }
+    if (target < 0) { out.finished = true; return out; }
+    const step = pv.rate * dtSec;
+    const tArc = rt.stopArc[target];
+    if (pv.arc + step >= tArc) {
+      pv.arc = tArc;                                     // 정확히 정류장 위치에서 멈춤
+      pv.dwellIdx = target;
+      pv.dwellUntil = nowMs + DWELL_MS;                  // 1초(1000ms) 정차
+      out.arrived = target;
+      out.moved = true;
+      return out;
+    }
+    pv.arc += step;
+    out.moved = true;
+    return out;
+  }
+  // 초점 정류장 문구: 상태 칩·GPS용("다음 54번 …") / 하단 바용("다음역 54번 …")
+  function focusChipText(f, rt) {
+    const name = rt.route.stops[f.idx].name;
+    const num = (f.idx + 1) + "번 ";
+    if (f.mode === "dwell") return "정차 중 " + num + name;
+    if (f.mode === "turn") return "회차 · " + name;
+    if (f.mode === "end") return "종점 · " + name;
+    return "다음 " + num + name;
+  }
+  function focusBarText(f, rt) {
+    const name = rt.route.stops[f.idx].name;
+    const num = (f.idx + 1) + "번 ";
+    if (f.mode === "dwell") return "정차 중 " + num + name;
+    if (f.mode === "turn") return "회차 · " + name;
+    if (f.mode === "end") return "종점 · " + name;
+    return "다음역 " + num + name;
+  }
+
   /* ── 7. 상태 ─────────────────────────────── */
   const state = {
     savedRoutes: [],
@@ -1574,7 +1689,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     ready: false,
     overlays: { polylines: [], bus: null, busEl: null, popup: null },
     stopMarks: [],
-    preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0, lastBanner: 0 },
+    preview: { playing: false, raf: 0, arc: 0, lastTs: 0, follow: true, rate: 0, rangeStart: 0, rangeEnd: 0, tick: 0, lastBanner: 0, dwellIdx: -1, dwellUntil: 0 },
     gps: { active: false, watchId: null, follow: true, lat: null, lng: null, acc: null, arc: null, offDist: 0, heading: null, gotFix: false, text: "", warn: false },
     headingUp: true,
     mapHdg: 0,
@@ -1583,6 +1698,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     tts: false,
     spoken: {},
     spokenCount: 0,
+    announcedStage: {},
+    lastStopAnnAt: 0,
+    focusKey: "",
     lastSpeakAt: 0,
     voice: { mode: "tts", style: "basic", pack: "dialect", pitch: 1.0, rate: 1.05 },
     packAudio: null,
@@ -1700,8 +1818,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       text = state.gps.text || "📍 내 위치를 확인하는 중…";
       warn = !!state.gps.warn;
     } else if (state.preview.playing && state.rt) {
-      const r = state.rt.route;
-      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + "(" + SPEEDS[state.speed].displayKmh + "km/h) · " + (state.currentIdx + 1) + "번 " + r.stops[state.currentIdx].name;
+      // v3.3: 방금 지난 역이 아닌 '다음역'(정차 중이면 '정차 중')을 보여 준다
+      const f = computeStopFocus(state.rt, state.preview.arc, currentRange(), state.preview.dwellIdx);
+      text = "🚌 미리보기 · " + SPEEDS[state.speed].label + "(" + SPEEDS[state.speed].displayKmh + "km/h) · " + focusChipText(f, state.rt);
       if (!state.preview.follow) text += " · 🎯 내 위치로 누르면 다시 따라가요";
     } else if (state.msg && Date.now() < state.msgUntil) {
       text = state.msg;
@@ -1768,6 +1887,12 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     try { if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") window.AndroidTTS.stop(); } catch (e) {}
     try { if (hasWebTts() && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (e) {}
   }
+  // 정류장 1→2단계 발화 기록·회전 발화 기록을 함께 초기화 (노선/정류장 변경·주행 시작·정지 때)
+  function resetAnnouncements() {
+    state.spoken = {};
+    state.announcedStage = {};
+    state.lastStopAnnAt = 0;
+  }
 
   /* ── 10a. 목소리 문장 만들기 (기본 + 보이스팩 캐릭터별 대체 문체) ── */
   function voiceLine(style, ev, d) {
@@ -1778,37 +1903,43 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const name = d.name || "다음";
     const soon = !!d.soon;
     if (style === "dialect") {
+      if (ev === "pre") return "다음 정류장은 " + name + "이다이~";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "어이구, 곧 " + label + "이다이~" : "어이구, " + dist + "미터 앞 " + label + "이다이~ 꼭 챙겨 가이소.";
-      if (ev === "arrive") return "곧 " + name + " 정류장 들어간다이~";
+      if (ev === "arrive") return name + " 정류장 들어간다이~";
       if (ev === "start") return "자, 이제 출발한다! 안전하게 가보자고.";
       return "어이구, 그냥 곧장 직진이다이~";
     }
     if (style === "handsome") {
+      if (ev === "pre") return "다음 정류장은 " + name + "이에요.";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "천천히 " + dir + "으로 가실게요. 잘하고 계세요." : "천천히 " + dir + "으로 가실게요. 약 " + dist + "미터 앞이에요. 잘하고 계세요.";
-      if (ev === "arrive") return "곧 " + name + " 정류장이에요. 여유 있게 서 주세요.";
+      if (ev === "arrive") return name + " 정류장 진입합니다. 여유 있게 서 주세요.";
       if (ev === "start") return "출발하실게요. 편하게 가요, 제가 옆에 있을게요.";
       return "이 길 그대로 쭉 가시면 돼요.";
     }
     if (style === "kid") {
+      if (ev === "pre") return "다음은 " + name + " 정류장이야!";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "우와! 곧 " + dir + "으로 슝!" : "우와! " + dist + "미터 앞에서 " + dir + "으로 슝!";
-      if (ev === "arrive") return "와! " + name + " 정류장 도착이야! 삐빅!";
+      if (ev === "arrive") return "와! " + name + " 정류장 도착! 삐빅!";
       if (ev === "start") return "출발! 신나는 드라이브 가자!";
       return "앞으로 쭉쭉 직진이야!";
     }
     if (style === "mc") {
+      if (ev === "pre") return "다음 정류장은 " + name + "입니다!";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "자! 곧 " + label + "입니다, 싹 꺾어 보실까요!" : "자! 약 " + dist + "미터 앞 " + label + ", 싹 꺾어 보실까요!";
-      if (ev === "arrive") return "다음 무대는 " + name + " 정류장입니다!";
+      if (ev === "arrive") return "자! " + name + " 정류장 입장합니다!";
       if (ev === "start") return "자, 오늘의 노선! 지금 출발합니다!";
       return "레츠 고! 직진입니다!";
     }
     if (style === "jeolla") {
+      if (ev === "pre") return "다음 정류장은 " + name + "이여라우~";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "아따, 곧 " + label + "이여라우!" : "아따, " + dist + "미터 앞 " + label + "이여라우!";
-      if (ev === "arrive") return "곧 " + name + " 정류장 들어간다우~";
+      if (ev === "arrive") return name + " 정류장 들어간다우~";
       if (ev === "start") return "자, 인자 출발하자우! 안전하게 가보자우.";
       return "아따, 그냥 곧장 직진하셔라우!";
     }
+    if (ev === "pre") return "다음 정류장은 " + name + "입니다.";
     if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "잠시 후 " + label + "입니다." : "약 " + dist + "미터 앞 " + label + "입니다.";
-    if (ev === "arrive") return "곧 " + name + " 정류장입니다.";
+    if (ev === "arrive") return name + " 진입합니다.";
     if (ev === "start") return "주행 안내를 시작합니다. 안전운전하세요.";
     return "계속 직진입니다.";
   }
@@ -1842,22 +1973,27 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       if (pr && typeof pr.catch === "function") pr.catch(function () { finish(false); });
     } catch (e) { finish(false); }
   }
-  // 이벤트 하나(straight|left|right|uturn|arrive|start)를 현재 목소리로 안내
+  // 이벤트 하나(pre|straight|left|right|uturn|arrive|start)를 현재 목소리로 안내
+  //   pre(1단계 사전 예고)는 보이스팩에 클립이 없어 같은 캐릭터 문체의 TTS로 정류장명을 미리 읽고,
+  //   arrive(2단계 진입 안내)는 보이스팩 클립만 깔끔하게 읽는다(정류장명은 1단계에서 이미 말했으므로)
   function announceEvent(ev, data) {
     if (!state.tts) return;
     data = data || {};
     if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
       const pk = VOICE_PACKS[state.voice.pack];
       const text = voiceLine(pk.tone, ev, data);
-      const follow = (ev === "arrive" && data.name) ? data.name + " 정류장" : null;
-      playVoicePack(ev, text, follow ? function () { speak(follow, true, { pitch: pk.pitch, rate: pk.rate }); } : null);
+      if (ev === "pre") {
+        speak(text, true, { pitch: pk.pitch, rate: pk.rate });
+        return;
+      }
+      playVoicePack(ev, text, null);
       return;
     }
     const style = state.voice.style || "basic";
     const text = voiceLine(style, ev, data);
     speak(text, true, { pitch: state.voice.pitch, rate: state.voice.rate });
   }
-  function maybeAnnounce(gu) {
+  function maybeAnnounce(gu, arc) {
     if (!state.tts) return;
     if (!(state.gps.active || state.preview.playing)) return;
     if (gu.man && gu.manDist <= 220 && gu.manDist > 20) {
@@ -1871,12 +2007,14 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
         return;
       }
     }
-    if (gu.nextIdx >= 0 && gu.nextStopDist <= 90 && gu.nextStopDist > 3) {
-      const k = "s:" + gu.nextIdx + ":" + state.routeKey;
-      if (!state.spoken[k]) {
-        state.spoken[k] = 1;
-        const nm = state.rt.route.stops[gu.nextIdx].name.replace(/\./g, " ");
-        announceEvent("arrive", { name: nm });
+    // v3.3 정류장 진입 2단계: 1단계 사전 예고(미리 정류장명) → 2단계 진입 안내 — 정류장마다 딱 1회씩
+    if (state.rt && arc !== undefined && arc !== null) {
+      const dw = state.preview.playing ? state.preview.dwellIdx : -1;
+      const dec = stopAnnounceStep(state.rt, arc, currentRange(), dw, state.announcedStage, state.routeKey, Date.now(), state.lastStopAnnAt);
+      if (dec) {
+        state.lastStopAnnAt = Date.now();
+        if (dec.stage === 1) announceEvent("pre", { name: dec.name, idx: dec.idx });
+        else announceEvent("arrive", { name: dec.name, idx: dec.idx });
         return;
       }
     }
@@ -1903,7 +2041,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       }
       state.tts = true;
       setPref(LS + "tts", "1");
-      state.spoken = {};
+      resetAnnouncements();
       syncTtsButton();
       speak("음성 안내를 켰습니다. " + voiceLabel() + " 목소리로 회전과 정류장을 안내해 드려요.", true);
     } else {
@@ -2431,11 +2569,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return { label: "하행", cls: "b-down", leg: "down" };
   }
   function stopIdxAtArc(rt, arc, rng) {
-    let idx = rng.from;
-    for (let i = rng.from; i <= rng.to; i++) {
-      if (rt.stopArc[i] <= arc + 25) idx = i; else break;
-    }
-    return idx;
+    // v3.3: 초점(다음역) 정류장 계산과 같은 규칙을 쓴다
+    return computeStopFocus(rt, arc, rng, -1).idx;
   }
 
   /* ── 13. 내 노선 버튼(칩) 그리기 ───────────── */
@@ -2549,11 +2684,22 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const stepPos = idx - rng.from + 1;
     const stepTotal = rng.to - rng.from + 1;
     $("stepCounter").textContent = (idx + 1) + "/" + r.stops.length;
-    $("curName").textContent = r.stops[idx].name;
+    // v3.3: 주행 중(미리보기·GPS)에는 방금 지난 역이 아니라 '다음역'(정차 중이면 '정차 중')을 보여 준다
+    const driving = !!(state.gps.active || state.preview.playing);
+    let focus = null;
+    if (driving) {
+      if (state.preview.playing) focus = computeStopFocus(rt, state.preview.arc, rng, state.preview.dwellIdx);
+      else if (state.gps.arc !== null) focus = computeStopFocus(rt, state.gps.arc, rng, -1);
+    }
+    let curTxt;
+    if (focus) curTxt = focusBarText(focus, rt);
+    else if (idx === rng.to) curTxt = (rt.hasDown && idx === rt.turnIdx ? "회차 · " : "종점 · ") + r.stops[idx].name;
+    else curTxt = r.stops[idx].name;
+    $("curName").textContent = curTxt;
     const ni = nextIdxOf();
     const nextLine = $("nextLine");
     if (ni >= 0) {
-      nextLine.innerHTML = "다음 · <strong>" + esc(r.stops[ni].name) + "</strong> (" + (ni + 1) + "번)";
+      nextLine.innerHTML = (focus ? "그다음 · " : "다음 · ") + "<strong>" + esc(r.stops[ni].name) + "</strong> (" + (ni + 1) + "번)";
     } else {
       nextLine.innerHTML = "구간 종점이에요 · <strong>처음부터 다시 보기</strong>";
     }
@@ -2659,13 +2805,16 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       }
       return;
     }
-    const gu = computeGuidance(state.rt, arc);
+    const gu = computeGuidance(state.rt, arc, currentRange());
     const arrow = $("nbArrow");
     arrow.innerHTML = arrowSvg(gu.arrow);
     arrow.className = "nb-arrow tone-" + gu.tone;
     $("nbMain").textContent = gu.main;
     $("nbDetail").textContent = gu.detail || "";
     $("nbNextStop").textContent = gu.stopText;
+    if (state.preview.playing && state.preview.dwellIdx >= 0) {
+      $("nbNextStop").textContent = "정차 중 · " + state.rt.route.stops[state.preview.dwellIdx].name;
+    }
     $("nbRemain").textContent = gu.remainText;
     const off = $("nbOff");
     if (state.gps.active && offDist > OFF_ROUTE_M) {
@@ -2674,7 +2823,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     } else {
       off.classList.add("hidden");
     }
-    if (state.gps.active || state.preview.playing) maybeAnnounce(gu);
+    if (state.gps.active || state.preview.playing) maybeAnnounce(gu, arc);
   }
   function setDriveChrome() {
     const driving = !!(state.rt && (state.gps.active || state.preview.playing));
@@ -2874,7 +3023,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (!window.confirm("‘" + r.num + "번’ 노선을 내 노선에서 삭제할까요?")) return;
     state.savedRoutes = state.savedRoutes.filter(function (x) { return x.key !== key; });
     delete state.runtime[key];
-    state.spoken = {};
+    resetAnnouncements();
+    state.focusKey = "";
     if (!saveRoutes()) showToast("저장 공간 문제로 이번 화면에서만 삭제돼요");
     if (state.routeKey === key) {
       if (state.preview.playing) stopPreview(false);
@@ -2923,7 +3073,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (isNaN(pos) || pos < rng.from || pos > rng.to) pos = rng.from;
     state.currentIdx = pos;
     state.popupIdx = null;
-    state.spoken = {};
+    state.preview.dwellIdx = -1;
+    state.preview.dwellUntil = 0;
+    state.focusKey = "";
+    resetAnnouncements();
     $("homeScreen").classList.add("hidden");
     document.body.classList.add("route-active");
     renderChips();
@@ -2964,6 +3117,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (state.preview.playing) stopPreview(false);
     if (state.gps.active) stopGps();
     const rt = state.rt, r = rt.route;
+    state.focusKey = "";
+    resetAnnouncements();
     let rng = currentRange();
     if (idx < rng.from || idx > rng.to) {
       state.segMode = "all";
@@ -3013,6 +3168,28 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
     return p;
   }
+  function placePreviewAtStop(idx, forceCenter) {
+    const rt = state.rt;
+    const c = rt.coords[idx];
+    placeBus(c, headingAtArc(rt, rt.stopArc[idx] || 0), "sim");
+    if (state.ready && forceCenter) state.map.setCenter(new window.kakao.maps.LatLng(c.lat, c.lng));
+    return c;
+  }
+  // v3.3: 초점 정류장(다음역/정차 중/회차/종점)이 바뀌면 하단 바·상태 칩·지도 표시를 한 번에 갱신
+  function applyFocus(focus) {
+    const fkey = focus.idx + ":" + focus.mode;
+    if (fkey === state.focusKey) return false;
+    state.focusKey = fkey;
+    if (focus.idx !== state.currentIdx) {
+      state.currentIdx = focus.idx;
+      setPref(posKey(state.rt.route.key), focus.idx);
+    }
+    updateStopStates();
+    renderDrive();
+    if (!$("sheet").classList.contains("collapsed")) renderList();
+    syncStatus();
+    return true;
+  }
   function startPreview() {
     if (!state.ready || !state.rt) return;
     if (state.gps.active) stopGps();
@@ -3022,6 +3199,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (state.currentIdx < pr.from || state.currentIdx >= pr.to || startArc < pr.startArc || startArc >= pr.endArc) {
       startArc = pr.startArc;
     }
+    startArc = startArc + STOP_PASS_EPS_M + 0.01;   // 출발 정류장은 정차하지 않고 바로 다음역을 향해 출발
     const pv = state.preview;
     pv.playing = true;
     pv.follow = true;
@@ -3032,15 +3210,22 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     pv.rate = speedMps(state.speed);
     pv.tick = 0;
     pv.lastBanner = 0;
-    state.spoken = {};
+    pv.dwellIdx = -1;
+    pv.dwellUntil = 0;
+    resetAnnouncements();
     if (startArc === pr.startArc && state.currentIdx !== pr.from) {
       state.currentIdx = pr.from;
       setPref(posKey(rt.route.key), pr.from);
-      updateStopStates();
-      renderDrive();
-      if (!$("sheet").classList.contains("collapsed")) renderList();
     }
+    // 출발 정류장은 정차하지 않고, 바로 다음 정류장을 '다음역'으로 표시한다
+    const f0 = computeStopFocus(rt, pv.arc, currentRange(), -1);
+    state.focusKey = f0.idx + ":" + f0.mode;
+    state.currentIdx = f0.idx;
+    setPref(posKey(rt.route.key), f0.idx);
     placePreviewBus(true);
+    updateStopStates();
+    renderDrive();
+    if (!$("sheet").classList.contains("collapsed")) renderList();
     syncSimButton();
     syncFollowUI();
     setDriveChrome();
@@ -3056,21 +3241,51 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     let dt = (ts - pv.lastTs) / 1000;
     pv.lastTs = ts;
     if (dt > 0.25) dt = 0.25;
-    pv.arc += pv.rate * dt;
     const rt = state.rt;
-    if (pv.arc >= pv.rangeEnd) {
-      pv.arc = pv.rangeEnd;
-      const rng = currentRange();
-      if (state.currentIdx !== rng.to) {
-        state.currentIdx = rng.to;
-        setPref(posKey(rt.route.key), rng.to);
-        updateStopStates();
-        renderDrive();
-        if (!$("sheet").classList.contains("collapsed")) renderList();
-      }
-      placePreviewEnd();
+    const rng = currentRange();
+    const ev = previewStepCore(pv, rt, rng, dt, Date.now());
+    if (ev.finished) {
+      // 마지막 정류장(종점·회차지) 1000ms 정차까지 마침 → 미리보기 완료
+      state.focusKey = "";
+      state.currentIdx = rng.to;
+      setPref(posKey(rt.route.key), rng.to);
+      placePreviewAtStop(rng.to, true);
+      updateStopStates();
+      renderDrive();
+      if (!$("sheet").classList.contains("collapsed")) renderList();
       stopPreview(false);
       showToast("주행 미리보기 완료 · " + rt.route.num + "번 구간 끝까지 왔어요");
+      return;
+    }
+    const focus = computeStopFocus(rt, pv.arc, rng, pv.dwellIdx);
+    if (ev.arrived >= 0) {
+      // 정류장 도착: 정확히 정류장 좌표에 멈춰 1000ms 정차 (상태 칩 "정차 중 …")
+      applyFocus(focus);
+      placePreviewAtStop(ev.arrived, false);
+      if (pv.follow) {
+        const c = rt.coords[ev.arrived];
+        state.map.setCenter(new window.kakao.maps.LatLng(c.lat, c.lng));
+      }
+      syncStatus();
+      updateBanner();
+      pv.raf = requestAnimationFrame(previewStep);
+      return;
+    }
+    if (ev.departed >= 0) {
+      // 1초 정차 끝 → 출발: 즉시 다음역으로 전환하고 주행 재개
+      applyFocus(focus);
+      syncStatus();
+      updateBanner();
+      pv.raf = requestAnimationFrame(previewStep);
+      return;
+    }
+    if (pv.dwellIdx >= 0) {
+      // 정차 중: 버스 위치 고정, 배너·음성만 주기적으로 갱신
+      if (ts - pv.lastBanner > 150) {
+        pv.lastBanner = ts;
+        updateBanner();
+      }
+      pv.raf = requestAnimationFrame(previewStep);
       return;
     }
     pv.tick++;
@@ -3079,16 +3294,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       const p = pointAtArc(rt.pts, rt.cum, pv.arc);
       state.map.setCenter(new window.kakao.maps.LatLng(p.lat, p.lng));
     }
-    const rng = currentRange();
-    const idx = stopIdxAtArc(rt, pv.arc, rng);
-    if (idx !== state.currentIdx) {
-      state.currentIdx = idx;
-      setPref(posKey(rt.route.key), idx);
-      updateStopStates();
-      renderDrive();
-      if (!$("sheet").classList.contains("collapsed")) renderList();
-      syncStatus();
-    }
+    applyFocus(focus);
     if (ts - pv.lastBanner > 150) {
       pv.lastBanner = ts;
       updateBanner();
@@ -3107,7 +3313,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const was = pv.playing;
     pv.playing = false;
     pv.lastTs = 0;
-    state.spoken = {};
+    pv.dwellIdx = -1;
+    pv.dwellUntil = 0;
+    state.focusKey = "";
+    resetAnnouncements();
     syncSimButton();
     syncFollowUI();
     if (was) {
@@ -3115,6 +3324,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       setMapHeadingTarget(0);
       if (placeAtStop) setBusToCurrentStop();
       setDriveChrome();
+      renderDrive();
       syncStatus();
     }
   }
@@ -3138,11 +3348,14 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     g.warn = false;
     g.lat = null; g.lng = null; g.acc = null;
     g.arc = null; g.offDist = 0; g.heading = null;
+    state.focusKey = "";
+    resetAnnouncements();
     syncGpsButton();
     syncFollowUI();
     if (was) {
       setBusToCurrentStop();
       setDriveChrome();
+      renderDrive();
       syncStatus();
     }
   }
@@ -3166,7 +3379,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     g.arc = null; g.offDist = 0; g.heading = null;
     g.text = "📍 내 위치를 확인하는 중…";
     g.warn = false;
-    state.spoken = {};
+    state.focusKey = "";
+    resetAnnouncements();
     syncGpsButton();
     syncFollowUI();
     setDriveChrome();
@@ -3214,15 +3428,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
 
     const rng = currentRange();
-    const bestIdx = stopIdxAtArc(rt, n.arc, rng);
-    const cur = rt.coords[bestIdx];
-    const dStraight = haversineM(lat, lng, cur.lat, cur.lng);
-    let txt = "📍 GPS 추적 중 · 가까운 정류장: " + rt.route.stops[bestIdx].name + " (약 " + fmtDist(dStraight) + ")";
-    const nextIdx = bestIdx < rng.to ? bestIdx + 1 : -1;
-    if (nextIdx >= 0) {
-      const along = Math.max(0, rt.stopArc[nextIdx] - n.arc);
-      txt += " · 다음 " + rt.route.stops[nextIdx].name + "까지 " + fmtDist(along);
-    }
+    // v3.3: GPS도 같은 '초점(다음역)' 규칙 — 정류장을 지나면 즉시 다음역으로 바뀐다
+    const focus = computeStopFocus(rt, n.arc, rng, -1);
+    const bestIdx = focus.idx;
+    let txt = "📍 GPS · " + focusChipText(focus, rt);
+    if (focus.mode === "next") txt += " (약 " + fmtDist(focus.dist) + ")";
     g.warn = false;
     if (n.dist > OFF_ROUTE_M) {
       txt += " · 노선에서 약 " + fmtDist(n.dist) + " 벗어남";
@@ -3230,9 +3440,13 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
     g.text = txt;
 
-    if (bestIdx !== state.currentIdx) {
-      state.currentIdx = bestIdx;
-      setPref(posKey(rt.route.key), bestIdx);
+    const fkey = bestIdx + ":" + focus.mode;
+    if (fkey !== state.focusKey) {
+      state.focusKey = fkey;
+      if (bestIdx !== state.currentIdx) {
+        state.currentIdx = bestIdx;
+        setPref(posKey(rt.route.key), bestIdx);
+      }
       updateStopStates();
       renderDrive();
       if (!$("sheet").classList.contains("collapsed")) renderList();
@@ -3485,6 +3699,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       ch.addEventListener("click", function () {
         if (!state.ready || !state.rt) return;
         if (state.preview.playing) stopPreview(false);
+        state.focusKey = "";
+        resetAnnouncements();
         state.segMode = normalizeSeg(ch.dataset.seg);
         if (!state.rt.hasDown && state.segMode !== "all") state.segMode = "all";
         setPref(LS + "seg", state.segMode);
@@ -3641,7 +3857,18 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     SPEEDS: SPEEDS,
     speedMps: speedMps,
     busSvg: busSvg,
-    normAngle: normAngle
+    normAngle: normAngle,
+    announceThresholds: announceThresholds,
+    computeStopFocus: computeStopFocus,
+    stopAnnounceStep: stopAnnounceStep,
+    previewStepCore: previewStepCore,
+    focusChipText: focusChipText,
+    focusBarText: focusBarText,
+    DWELL_MS: DWELL_MS,
+    STOP_PASS_EPS_M: STOP_PASS_EPS_M,
+    ANN_PRE_MAX_M: ANN_PRE_MAX_M,
+    ANN_ENTER_MAX_M: ANN_ENTER_MAX_M,
+    ANN_MIN_STAGE_GAP_MS: ANN_MIN_STAGE_GAP_MS
   };
   try { global.BusNaviCore = CORE; } catch (e) {}
   if (typeof module !== "undefined" && module.exports) {
