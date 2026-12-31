@@ -245,6 +245,15 @@ input, textarea { font-family: inherit; }
   .speed-seg { padding: 1px; }
   .speed-seg .spd-btn { padding: 0 2px; font-size: 9px; height: 26px; }
 }
+/* v3.5 아주 좁은 세로(≤340px, 320px 기기): 10컨트롤도 한 줄에 잘리지 않게 */
+@media (max-width: 340px) {
+  #floatBar { gap: 1px; padding: 2px; }
+  .fb-btn { padding: 0 2px; font-size: 9px; height: 28px; }
+  .fb-btn.voice { padding: 0 2px; font-size: 12px; }
+  .fb-btn.snd-toggle { padding: 0 2px; font-size: 8px; height: 24px; }
+  .speed-seg { padding: 1px; }
+  .speed-seg .spd-btn { padding: 0 1px; font-size: 8px; height: 24px; }
+}
 
 /* ── 하단 시트 ───────────────────────────── */
 #sheet {
