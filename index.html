@@ -236,7 +236,7 @@ input, textarea { font-family: inherit; }
   .speed-seg .spd-btn { padding: 0 4px; font-size: 10px; height: 28px; }
   .fb-btn.snd-toggle { padding: 0 4px; font-size: 9.5px; height: 28px; }
 }
-/* v3.4.2 좁은 세로(360~380px): 방향·정류장 토글까지 한 줄에 다 들어가도록 더 조밀하게 */
+/* v3.4.2 좁은 세로(360–380px): 방향·정류장 토글까지 한 줄에 다 들어가도록 더 조밀하게 */
 @media (max-width: 380px) {
   #floatBar { gap: 2px; padding: 2px; }
   .fb-btn { padding: 0 4px; font-size: 10px; height: 30px; }
@@ -866,6 +866,7 @@ body:not(.route-active) #statusChip { display: none !important; }
     <button id="voiceBtn" class="fb-btn voice" type="button" aria-label="목소리 고르기" title="목소리 고르기">🎤</button>
     <button id="guideSoundBtn" class="fb-btn snd-toggle on" type="button" aria-pressed="true" aria-label="방향 안내 일시정지" title="방향 안내 켜짐 — 누르면 일시정지">방향</button>
     <button id="stopSoundBtn" class="fb-btn snd-toggle on" type="button" aria-pressed="true" aria-label="정류장 안내 일시정지" title="정류장 안내 켜짐 — 누르면 일시정지">정류장</button>
+    <button id="turnSoundBtn" class="fb-btn snd-toggle on" type="button" aria-pressed="true" aria-label="회전 안내 일시정지" title="회전 안내 켜짐 — 누르면 일시정지">회전</button>
   </div>
 
   <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
@@ -962,7 +963,7 @@ body:not(.route-active) #statusChip { display: none !important; }
         <label><span>높낮이</span><input id="vpPitch" type="range" min="0.5" max="2" step="0.05" value="1"><em id="vpPitchVal">1.00</em></label>
         <label><span>말 속도</span><input id="vpRate" type="range" min="0.5" max="2" step="0.05" value="1.05"><em id="vpRateVal">1.05</em></label>
       </div>
-      <div class="vp-sec"><b>② AI 캐릭터 보이스팩</b><span>총 20종 · 미리 만든 고품질 MP3(팩당 7클립) · 사전 예고 목소리까지 AI로, 정류장 이름만 TTS로 이어서 읽어요</span></div>
+      <div class="vp-sec"><b>② AI 캐릭터 보이스팩</b><span>총 20종 · 미리 만든 고품질 MP3(팩당 11클립) · 사전 예고·좌우회전 500m/잠시 후까지 AI로, 정류장 이름만 TTS로 이어서 읽어요</span></div>
       <div id="vpPacks"></div>
       <p class="vp-note">보이스팩은 출발·사전 예고·직진·회전·유턴·도착 안내가 짧은 MP3로 들어 있어 인터넷이 느려도 바로 나와요. 1단계 사전 예고에서 정류장 이름은 같은 캐릭터 목소리 높낮이로 이어 읽고, 파일을 못 읽으면 같은 캐릭터의 무료 TTS로 자동으로 바뀌어요. 유명인의 목소리를 복제한 것이 아니라 새로 만든 캐릭터 목소리예요.</p>
     </div>
@@ -1104,7 +1105,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return '<svg class="arw arw-' + k + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW_PATHS[k] + '"/></svg>';
   }
 
-  /* ── 1d. 목소리: 무료 즉시 TTS 기본 1종 + AI 캐릭터 보이스팩 20종(7클립·pre 포함) ── */
+  /* ── 1d. 목소리: 무료 즉시 TTS 기본 1종 + AI 캐릭터 보이스팩 20종(11클립·pre·회전 2단계 포함) ── */
   const LS_VOICE_MODE = LS + "voiceMode";
   const LS_VOICE_STYLE = LS + "voiceStyle";
   const LS_VOICE_PACK = LS + "voicePack";
@@ -1112,8 +1113,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   const LS_VOICE_RATE = LS + "voiceRate";
   const LS_GUIDE_SOUND = LS + "guideSoundOn";
   const LS_STOP_SOUND = LS + "stopSoundOn";
-  // v3.4: 모든 보이스팩이 7클립(출발·사전 예고 pre·직진·좌·우·유턴·도착) = 20팩 × 7 = 140 MP3
-  const VOICE_PACK_KEYS = ["start", "pre", "straight", "left", "right", "uturn", "arrive"];
+  const LS_TURN_SOUND = LS + "turnSoundOn";
+  // v3.5: 모든 보이스팩이 11클립(출발·사전 예고 pre·직진·좌·우·유턴·도착 + 회전 2단계 left500/right500/left100/right100) = 20팩 × 11 = 220 MP3
+  const VOICE_PACK_KEYS = ["start", "pre", "straight", "left", "right", "uturn", "arrive", "left500", "right500", "left100", "right100"];
   // ① 무료 즉시 TTS: v3.2부터 '기본' 하나만 (나머지 캐릭터 프리셋 4종은 AI 보이스팩으로 옮김)
   const VOICE_STYLES = {
     basic: { label: "기본", desc: "또렷한 표준 한국어 아나운서", pitch: 1.0, rate: 1.05 }
@@ -1135,18 +1137,18 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     kid_f: { name: "장난꾸러기 꼬맹이", sex: "여", group: "pair", desc: "높고 신나는 여자아이 목소리", pitch: 1.18, rate: 1.06, tone: "kid" },
     mc: { name: "하이텐션 예능 MC", sex: "남", group: "pair", desc: "신나게 몰아가는 남자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
     mc_f: { name: "하이텐션 예능 MC", sex: "여", group: "pair", desc: "신나게 몰아가는 여자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
-    jeolla_m: { name: "전라도 사투리", sex: "남", group: "pair", desc: "아따~ 구수한 전라도 아재", pitch: 0.9, rate: 1.0, tone: "jeolla" },
-    jeolla_f: { name: "전라도 사투리", sex: "여", group: "pair", desc: "잉~ 정다운 전라도 아주머니", pitch: 1.05, rate: 1.0, tone: "jeolla" },
-    chungcheong: { name: "충청도 느긋한 할배", sex: "남", group: "fun", desc: "그려~ 서두르지 않는 충청도 할배의 여유", pitch: 0.95, rate: 0.86, tone: "chungcheong" },
-    jeju: { name: "제주도 삼촌", sex: "남", group: "fun", desc: "혼저 옵서예~ 바다 같은 제주도 삼촌", pitch: 0.96, rate: 0.93, tone: "jeju" },
+    jeolla_m: { name: "전라도 사투리", sex: "남", group: "pair", desc: "아따, 구수한 전라도 아재", pitch: 0.9, rate: 1.0, tone: "jeolla" },
+    jeolla_f: { name: "전라도 사투리", sex: "여", group: "pair", desc: "잉, 정다운 전라도 아주머니", pitch: 1.05, rate: 1.0, tone: "jeolla" },
+    chungcheong: { name: "충청도 느긋한 할배", sex: "남", group: "fun", desc: "그려, 서두르지 않는 충청도 할배의 여유", pitch: 0.95, rate: 0.86, tone: "chungcheong" },
+    jeju: { name: "제주도 삼촌", sex: "남", group: "fun", desc: "혼저 옵서예, 바다 같은 제주도 삼촌", pitch: 0.96, rate: 0.93, tone: "jeju" },
     sageuk: { name: "사극 내관", sex: "남", group: "fun", desc: "전하! 조선 궁궐 내관의 목소리", pitch: 1.1, rate: 1.0, tone: "sageuk" },
     dj: { name: "라디오 심야 DJ", sex: "여", group: "fun", desc: "밤을 달리는 심야 라디오 DJ의 중저음", pitch: 0.92, rate: 0.92, tone: "dj" },
     caster: { name: "열혈 스포츠 캐스터", sex: "남", group: "fun", desc: "완벽한 코너링입니다! 흥 넘치는 캐스터", pitch: 1.12, rate: 1.12, tone: "caster" },
     announcer: { name: "새벽 아나운서", sex: "여", group: "calm", desc: "또렷하고 차분한 새벽 뉴스 아나운서", pitch: 0.98, rate: 1.0, tone: "announcer" },
-    mom: { name: "따뜻한 엄마", sex: "여", group: "calm", desc: "수고 많네~ 다독여 주는 엄마의 목소리", pitch: 1.03, rate: 0.96, tone: "mom" },
+    mom: { name: "따뜻한 엄마", sex: "여", group: "calm", desc: "수고 많네, 다독여 주는 엄마의 목소리", pitch: 1.03, rate: 0.96, tone: "mom" },
     master: { name: "베테랑 기사 사부님", sex: "남", group: "calm", desc: "오래 달려 온 버스 사부님의 든든한 한마디", pitch: 0.88, rate: 0.92, tone: "master" },
     docu: { name: "힐링 다큐 내레이터", sex: "남", group: "calm", desc: "고요히 길을 따라 나아가는 다큐 나레이션", pitch: 0.9, rate: 0.88, tone: "docu" },
-    fairy: { name: "귀여운 AI 요정", sex: "여", group: "calm", desc: "뾰로롱~ 오늘도 안전운전 최고예요~ 요정 목소리", pitch: 1.15, rate: 1.05, tone: "fairy" }
+    fairy: { name: "귀여운 AI 요정", sex: "여", group: "calm", desc: "뾰로롱, 오늘도 안전운전 최고예요! 요정 목소리", pitch: 1.15, rate: 1.05, tone: "fairy" }
   };
   Object.keys(VOICE_PACKS).forEach(function (k) {
     VOICE_PACKS[k].label = VOICE_PACKS[k].name + " · " + VOICE_PACKS[k].sex;
@@ -1742,6 +1744,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     tts: false,
     guideSoundOn: true,
     stopSoundOn: true,
+    turnSoundOn: true,
     voiceSeq: 0,
     voiceLockUntil: 0,
     lowLockUntil: 0,
@@ -1903,6 +1906,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   }
   // 통합 TTS 어댑터: Android 앱의 네이티브 TTS(window.AndroidTTS) 우선(높낫이·속도 전달), 없으면 Web Speech API
   function speak(text, force, params) {
+    // v3.5: 어떤 경로로 들어온 문장이든 물결표는 읽지 않는다 — 공백으로 바꾸고 중복 공백을 정리
+    text = String(text).replace(/~+/g, " ").replace(/\s+/g, " ").trim();
+    if (!text) return;
     const p = params || { pitch: state.voice.pitch, rate: state.voice.rate };
     const pitch = clampNum(p.pitch, 0.5, 2, 1);
     const rate = clampNum(p.rate, 0.5, 2, 1.05);
@@ -1946,9 +1952,14 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     try { if (hasWebTts() && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (e) {}
     return state.voiceSeq;
   }
-  // v3.4.2: 방향/정류장 개별 토글 도우미 — pre=정류장, 나머지(start·straight·left·right·uturn·arrive)=방향
-  function soundOnForEvent(ev) { return ev === "pre" ? state.stopSoundOn : state.guideSoundOn; }
-  function isPriorityGuide(ev) { return ev === "left" || ev === "right" || ev === "uturn" || ev === "arrive"; }
+  // v3.5: 3개 독립 토글 도우미 — pre=정류장, 좌·우회전 500m/100m=회전, 나머지(start·straight·left·right·uturn·arrive)=방향
+  function isTurnGuideKey(k) { return k === "left500" || k === "right500" || k === "left100" || k === "right100"; }
+  function soundOnForEvent(ev) {
+    if (ev === "pre") return state.stopSoundOn;
+    if (isTurnGuideKey(ev)) return state.turnSoundOn;
+    return state.guideSoundOn;
+  }
+  function isPriorityGuide(ev) { return ev === "left" || ev === "right" || ev === "uturn" || ev === "arrive" || isTurnGuideKey(ev); }
   // 정류장 1→2단계 발화 기록·회전 발화 기록을 함께 초기화 (노선/정류장 변경·주행 시작·정지 때)
   function resetAnnouncements() {
     state.spoken = {};
@@ -1965,11 +1976,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const name = d.name || "다음";
     const soon = !!d.soon;
     if (style === "dialect") {
-      if (ev === "pre") return "다음 정류장은 " + name + "이다이~";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "어이구, 곧 " + label + "이다이~" : "어이구, " + dist + "미터 앞 " + label + "이다이~ 꼭 챙겨 가이소.";
-      if (ev === "arrive") return name + " 정류장 들어간다이~";
+      if (ev === "pre") return "다음 정류장은 " + name + "이다이.";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "어이구, 곧 " + label + "이다이." : "어이구, " + dist + "미터 앞 " + label + "이다이. 꼭 챙겨 가이소.";
+      if (ev === "arrive") return name + " 정류장 들어간다이.";
       if (ev === "start") return "자, 이제 출발한다! 안전하게 가보자고.";
-      return "어이구, 그냥 곧장 직진이다이~";
+      return "어이구, 그냥 곧장 직진이다이.";
     }
     if (style === "handsome") {
       if (ev === "pre") return "다음 정류장은 " + name + "이에요.";
@@ -1993,25 +2004,25 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       return "레츠 고! 직진입니다!";
     }
     if (style === "jeolla") {
-      if (ev === "pre") return "다음 정류장은 " + name + "이여라우~";
+      if (ev === "pre") return "다음 정류장은 " + name + "이여라우.";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "아따, 곧 " + label + "이여라우!" : "아따, " + dist + "미터 앞 " + label + "이여라우!";
-      if (ev === "arrive") return name + " 정류장 들어간다우~";
+      if (ev === "arrive") return name + " 정류장 들어간다우.";
       if (ev === "start") return "자, 인자 출발하자우! 안전하게 가보자우.";
       return "아따, 그냥 곧장 직진하셔라우!";
     }
     if (style === "chungcheong") {
-      if (ev === "pre") return "그려~ 다음은 " + name + "이유~";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "천천히 " + label + "혀유~ 급헐 거 없어유." : dist + "미터 앞 " + label + "이유~ 천천히혀유~ 급헐 거 없어유.";
-      if (ev === "arrive") return name + " 정류장 들어가유~ 조심조심 세워유.";
-      if (ev === "start") return "자, 이제 출발혀유~ 천천히 가유.";
-      return "그려~ 그냥 곧장 가면 되유~";
+      if (ev === "pre") return "그려, 다음은 " + name + "이유.";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "천천히 " + label + "혀유. 급헐 거 없어유." : dist + "미터 앞 " + label + "이유. 천천히혀유. 급헐 거 없어유.";
+      if (ev === "arrive") return name + " 정류장 들어가유. 조심조심 세워유.";
+      if (ev === "start") return "자, 이제 출발혀유. 천천히 가유.";
+      return "그려, 그냥 곧장 가면 되유.";
     }
     if (style === "jeju") {
-      if (ev === "pre") return "혼저 옵서예~ 다음 정류장은 " + name + "이우다~";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "곧 " + label + "이우다~ 안전하게 가게마씀~" : dist + "미터 앞 " + label + "이우다~ 안전하게 가게마씀~";
-      if (ev === "arrive") return name + " 정류장 들어가우다~ 조심조심 세워주마씩~";
-      if (ev === "start") return "자, 출발해보쿠다~ 안전하게 가게마씀~";
-      return "그냥 곧장 가주마씩~";
+      if (ev === "pre") return "혼저 옵서예! 다음 정류장은 " + name + "이우다.";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "곧 " + label + "이우다. 안전하게 가게마씀." : dist + "미터 앞 " + label + "이우다. 안전하게 가게마씀.";
+      if (ev === "arrive") return name + " 정류장 들어가우다. 조심조심 세워주마씩.";
+      if (ev === "start") return "자, 출발해보쿠다. 안전하게 가게마씀.";
+      return "그냥 곧장 가주마씩.";
     }
     if (style === "sageuk") {
       if (ev === "pre") return "전하! 다음 정류장은 " + name + "이옵니다!";
@@ -2046,11 +2057,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       return "곧장 직진하겠습니다.";
     }
     if (style === "mom") {
-      if (ev === "pre") return "수고 많네~ 다음은 " + name + "이야.";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "곧 " + label + "이야~ 천천히 가." : dist + "미터 앞 " + label + "이야. 허리 한 번 펴고 천천히 가요.";
-      if (ev === "arrive") return name + " 정류장 도착했어~ 조심조심 세워.";
-      if (ev === "start") return "출발할게~ 오늘도 안전하게 가자.";
-      return "그대로 쭉 가면 돼~ 천천히 가.";
+      if (ev === "pre") return "수고 많네, 다음은 " + name + "이야.";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "곧 " + label + "이야. 천천히 가." : dist + "미터 앞 " + label + "이야. 허리 한 번 펴고 천천히 가요.";
+      if (ev === "arrive") return name + " 정류장 도착했어. 조심조심 세워.";
+      if (ev === "start") return "출발할게. 오늘도 안전하게 가자.";
+      return "그대로 쭉 가면 돼. 천천히 가.";
     }
     if (style === "master") {
       if (ev === "pre") return "자, 다음 정류장은 " + name + "이야.";
@@ -2067,11 +2078,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       return "길은 그대로 이어집니다.";
     }
     if (style === "fairy") {
-      if (ev === "pre") return "뾰로롱~ 다음 정류장은 " + name + "이에요!";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? label + "이에요! 뾰로롱~ 안전운전 최고예요~" : dist + "미터 앞 " + label + "이에요! 뾰로롱~";
-      if (ev === "arrive") return "뾰로롱~ " + name + " 정류장 도착! 안전하게 도착했어요~";
-      if (ev === "start") return "뾰로롱~ 출발해요! 오늘도 신나는 드라이브!";
-      return "앞으로 쭉쭉! 그대로 직진이에요~";
+      if (ev === "pre") return "뾰로롱, 다음 정류장은 " + name + "이에요!";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? label + "이에요! 뾰로롱, 안전운전 최고예요!" : dist + "미터 앞 " + label + "이에요! 뾰로롱, 안전운전 최고예요!";
+      if (ev === "arrive") return "뾰로롱, " + name + " 정류장 도착! 안전하게 도착했어요.";
+      if (ev === "start") return "뾰로롱, 출발해요! 오늘도 신나는 드라이브!";
+      return "앞으로 쭉쭉! 그대로 직진이에요.";
     }
     if (ev === "pre") return "다음 정류장은 " + name + "입니다.";
     if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "잠시 후 " + label + "입니다." : "약 " + dist + "미터 앞 " + label + "입니다.";
@@ -2080,8 +2091,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return "계속 직진입니다.";
   }
   function packUrl(pack, key) {
-    // v3.4.1: 요정·꼬맹이 3팩은 새로 녹음한 MP3이므로 버전 쿼리를 붙여 캐시된 옛 소리를 쓰지 않게 한다
-    const q = (pack === "fairy" || pack === "kid_m" || pack === "kid_f") ? "?v=341" : "";
+    // v3.5: 새로 녹음한 회전 2단계 4클립(left500·right500·left100·right100)은 ?v=35,
+    // v3.4.1에서 다시 녹음한 요정·꼬맹이 3팩의 나머지 클립은 ?v=341 로 캐시된 옛 소리를 쓰지 않게 한다
+    const q = isTurnGuideKey(key) ? "?v=35" : ((pack === "fairy" || pack === "kid_m" || pack === "kid_f") ? "?v=341" : "");
     return new URL("audio/" + pack + "/" + key + ".mp3" + q, location.href).href;
   }
   // AI 보이스팩 MP3 재생. 로딩 실패·오프라인이면 같은 캐릭터 문체의 무료 TTS로 자동 대체.
@@ -2091,7 +2103,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const st = VOICE_PACKS[pack] || VOICE_PACKS.dialect;
     const seq = cancelVoicePlayback();
     const now = Date.now();
-    state.playingKind = key === "pre" ? "stop" : "guide";
+    state.playingKind = key === "pre" ? "stop" : (isTurnGuideKey(key) ? "turn" : "guide");
     // v3.4.2: 좌·우·유턴·진입(arrive)은 재생 중 + 끝난 뒤 최소 1.5초 우선권 — 그사이 정류장 pre가 끼어들지 않는다
     if (isPriorityGuide(key)) {
       state.priorityActive = true;
@@ -2161,7 +2173,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     state.lowLockUntil = ev === "pre" ? now + 4000 : 0;
     speak(text, true, { pitch: state.voice.pitch, rate: state.voice.rate });
   }
-  // v3.4.3: 좌·우회전 2단계 거리 안내 — 500m 앞(350m 초과~550m 이하)에 1회, 잠시 후(130m 이하)에 1회
+  // v3.4.3: 좌·우회전 2단계 거리 안내 — 500m 앞(350m 초과, 550m 이하)에 1회, 잠시 후(130m 이하)에 1회
   //   spoken 맵에 턴별 t500/t100 키를 기록해 중복 발화를 막는다. 반환: { stage: 500|100, key, label } 또는 null
   function turnAnnounceStep(man, manDist, spoken, routeKey) {
     if (!man || man.kind === "uturn") return null;
@@ -2184,23 +2196,24 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   }
   // v3.4.3: 캐릭터(문체)별 · 2단계(500m 앞 / 잠시 후) · 좌·우회전 대사
   //   phase: "far"(500m 앞) | "near"(잠시 후), dir: "left" | "right"
+  // v3.5: 모든 대사에서 물결표 제거 — AI MP3(left500·right500·left100·right100) 대사와 정확히 같은 문장
   function turnVoiceLine(style, phase, dir) {
     const R = dir === "right";
     const L = R ? "우회전" : "좌회전";
     const side = R ? "오른쪽" : "왼쪽";
     const side2 = R ? "우측" : "좌측";
-    if (style === "dialect") return phase === "far" ? "500m 앞에서 " + side + "으로 꺾으이소~" : "곧 " + side + "으로 꺾으이소!";
-    if (style === "jeolla") return phase === "far" ? "500m 앞에서 " + L + " 해불쇼~" : "잠깐만 있으믄 " + L + "이여라!";
-    if (style === "chungcheong") return phase === "far" ? "500m 앞에서 천천히 " + L + "혀유~" : "금방 " + L + "이유~";
-    if (style === "jeju") return phase === "far" ? "500m 앞에서 " + L + " 가게마씀~" : "혼저 " + L + " 헙서예!";
+    if (style === "dialect") return phase === "far" ? "500m 앞에서 " + side + "으로 꺾으이소." : "곧 " + side + "으로 꺾으이소!";
+    if (style === "jeolla") return phase === "far" ? "500m 앞에서 " + L + " 해불쇼." : "잠깐만 있으믄 " + L + "이여라!";
+    if (style === "chungcheong") return phase === "far" ? "500m 앞에서 천천히 " + L + "혀유." : "금방 " + L + "이유.";
+    if (style === "jeju") return phase === "far" ? "500m 앞에서 " + L + " 가게마씀." : "혼저 " + L + " 헙서예!";
     if (style === "sageuk") return phase === "far" ? "500m 앞에서 " + side2 + "으로 꺾으시옵소서!" : "곧 " + side2 + "으로 꺾으시옵소서!";
     if (style === "dj") return phase === "far" ? "500m 앞에서 부드럽게 " + L + "입니다." : "잠시 후, " + side + " 코너를 돌아볼까요.";
     if (style === "caster") return phase === "far" ? "자! 500m 앞 " + L + " 준비합니다!" : "곧 " + L + "! 코너 진입합니다!";
-    if (style === "mom") return phase === "far" ? "500m 앞에서 " + L + "이네~ 천천히 해요." : "곧 " + L + "이야, 조심해서 돌아가요~";
+    if (style === "mom") return phase === "far" ? "500m 앞에서 " + L + "이네, 천천히 해요." : "곧 " + L + "이야, 조심해서 돌아가요.";
     if (style === "master") return phase === "far" ? "500m 앞에서 " + L + "이야, 미리 차선 잡어." : "자, 곧 " + L + ". 크게 돌아.";
     if (style === "docu") return phase === "far" ? "500m 앞, 버스는 " + side + "으로 향합니다." : "잠시 후, 고요히 " + L + "합니다.";
-    if (style === "fairy") return phase === "far" ? "뾰로롱~ 500m 앞에서 " + L + "이에요~" : "뾰로롱~ 잠시 후 " + L + "해요!";
-    if (style === "kid") return phase === "far" ? "500m 앞에서 " + side + "으로 가자~!" : "우와! 곧 " + side + "으로 슝!";
+    if (style === "fairy") return phase === "far" ? "뾰로롱, 500m 앞에서 " + L + "이에요." : "뾰로롱, 잠시 후 " + L + "해요!";
+    if (style === "kid") return phase === "far" ? "500m 앞에서 " + side + "으로 가자!" : "우와! 곧 " + side + "으로 슝!";
     if (style === "mc") return phase === "far" ? "자 여러분! 500m 앞 " + L + " 갑니다!" : "바로 곧 " + L + "! 집중!";
     return phase === "far" ? "500m 앞에서 " + L + "입니다." : "잠시 후 " + L + "입니다.";
   }
@@ -2211,15 +2224,21 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
     return { pitch: state.voice.pitch, rate: state.voice.rate };
   }
-  function announceTurnStage(label, stageM) {
+  // v3.5: stage(phase) = "far"(500m 앞) | "near"(잠시 후), dir = "left" | "right"
+  //   보이스팩 모드에서는 AI MP3(left500/right500/left100/right100)를 우선 재생, 실패·오프라인일 때만 같은 문장 TTS로 폴백
+  function announceTurnStage(phase, dir) {
     if (!state.tts) return;
-    if (!state.guideSoundOn) return;    // [방향] 토글이 꺼져 있으면 500m·잠시 후 모두 안 나옴
+    if (!state.turnSoundOn) return;    // [회전] 토글이 꺼져 있으면 500m·잠시 후 모두 안 나옴 (v3.5 독립 토글)
     const now = Date.now();
     const style = (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) ? VOICE_PACKS[state.voice.pack].tone : (state.voice.style || "basic");
-    const text = turnVoiceLine(style, stageM === 500 ? "far" : "near", label === "우회전" ? "right" : "left");
+    const text = turnVoiceLine(style, phase, dir);
     state.voiceLockUntil = Math.max(state.voiceLockUntil || 0, now + 1500);
+    if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
+      playVoicePack(phase === "far" ? (dir + "500") : (dir + "100"), text, null);
+      return;
+    }
     cancelVoicePlayback();              // v3.4.2 겹침 방지: 이전 클립·TTS를 끊고 토큰 무효화
-    state.playingKind = "guide";
+    state.playingKind = "turn";
     state.lowLockUntil = 0;
     speak(text, true, turnVoiceParams());
   }
@@ -2229,7 +2248,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     // v3.4.3: 좌·우회전은 500m 앞 → 잠시 후(100m) 2단계로 나눠 각 1회 안내 (유턴은 기존 1회 안내 유지)
     const ts = turnAnnounceStep(gu.man, gu.manDist, state.spoken, state.routeKey);
     if (ts) {
-      announceTurnStage(ts.label, ts.stage);
+      announceTurnStage(ts.stage === 500 ? "far" : "near", ts.label === "우회전" ? "right" : "left");
       return;
     }
     if (gu.man && gu.manDist <= 220 && gu.manDist > 20 && gu.man.kind === "uturn") {
@@ -2287,9 +2306,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       stopSpeaking();
     }
   }
-  /* ── 10b-2. v3.4.2 방향·정류장 개별 음성 토글 (마스터 소리 아래 하위 스위치) ── */
+  /* ── 10b-2. v3.4.2 방향·정류장 개별 음성 토글 + v3.5 회전(500m/100m) 독립 토글 (마스터 소리 아래 하위 스위치) ── */
   function syncSoundToggles() {
-    [["guideSoundBtn", state.guideSoundOn, "방향"], ["stopSoundBtn", state.stopSoundOn, "정류장"]].forEach(function (it) {
+    [["guideSoundBtn", state.guideSoundOn, "방향"], ["stopSoundBtn", state.stopSoundOn, "정류장"], ["turnSoundBtn", state.turnSoundOn, "회전"]].forEach(function (it) {
       const b = $(it[0]);
       if (!b) return;
       const on = !!it[1], nm = it[2];
@@ -2302,14 +2321,15 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     });
   }
   function toggleSoundKind(kind) {
-    const prop = kind === "stop" ? "stopSoundOn" : "guideSoundOn";
+    const prop = kind === "stop" ? "stopSoundOn" : (kind === "turn" ? "turnSoundOn" : "guideSoundOn");
+    const pref = kind === "stop" ? LS_STOP_SOUND : (kind === "turn" ? LS_TURN_SOUND : LS_GUIDE_SOUND);
     const next = !state[prop];
     state[prop] = next;
-    setPref(kind === "stop" ? LS_STOP_SOUND : LS_GUIDE_SOUND, next ? "1" : "0");
+    setPref(pref, next ? "1" : "0");
     syncSoundToggles();
     // 끌 때: 지금 재생 중인 해당 안내가 있으면 즉시 중단 (pre는 대기 중인 정류장 이름 TTS 콜백도 토큰으로 무효화)
     if (!next && state.playingKind === kind) cancelVoicePlayback();
-    const nm = kind === "stop" ? "정류장" : "방향";
+    const nm = kind === "stop" ? "정류장" : (kind === "turn" ? "회전" : "방향");
     showToast(nm + " 안내 " + (next ? "켜짐" : "일시정지"));
   }
 
@@ -2617,7 +2637,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (rot) rot.style.setProperty("--map-hdg", deg + "deg");
   }
   // 목표 방향으로 "짧은 쪽"으로만 회전 (359°→0° 랩어라운드에서 한 바퀴 거꾸로 도는 현상 방지).
-  // state.mapHdg 는 0~360으로 접지 않고 연속 각도로 누적해 CSS transition 이 항상 짧은 호를 그리게 한다.
+  // state.mapHdg 는 0에서 360으로 접지 않고 연속 각도로 누적해 CSS transition 이 항상 짧은 호를 그리게 한다.
   function setMapHeadingTarget(target) {
     const t = isFinite(target) ? target : 0;
     const curMod = ((state.mapHdg % 360) + 360) % 360;
@@ -3931,6 +3951,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     $("voiceBtn").addEventListener("click", openVoicePicker);
     $("guideSoundBtn").addEventListener("click", function () { toggleSoundKind("guide"); });
     $("stopSoundBtn").addEventListener("click", function () { toggleSoundKind("stop"); });
+    $("turnSoundBtn").addEventListener("click", function () { toggleSoundKind("turn"); });
     $("voiceSettingBtn").addEventListener("click", openVoicePicker);
     $("vpClose").addEventListener("click", closeVoicePicker);
     $("voicePicker").addEventListener("click", function (ev) {
@@ -4081,6 +4102,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     state.tts = getPref(LS + "tts", "1") === "1";
     state.guideSoundOn = getPref(LS_GUIDE_SOUND, "1") === "1";
     state.stopSoundOn = getPref(LS_STOP_SOUND, "1") === "1";
+    state.turnSoundOn = getPref(LS_TURN_SOUND, "1") === "1";
     state.headingUp = getPref(LS_HEADING_UP, "1") === "1";
     loadVoicePrefs();
     loadBusIcon();
