@@ -223,23 +223,23 @@ input, textarea { font-family: inherit; }
 }
 .speed-seg .spd-btn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(15,23,42,.16); }
 /* 좁은 세로 화면: 소리 버튼이 두 줄로 접혀 상태 칩을 가리지 않도록 한 줄 고정 + 크기 축소 */
-@media (max-width: 420px) {
+@media (max-width: 520px) {
   #floatBar { gap: 3px; padding: 4px; }
   .fb-btn { padding: 0 6px; font-size: 11px; height: 34px; }
   .speed-seg { padding: 2px; }
   .speed-seg .spd-btn { padding: 0 5px; font-size: 10.5px; height: 30px; }
-  /* v3.4.2: 방향·정류장 토글 2개가 늘어난 만큼 한 줄에 들어가도록 조밀하게 */
+  /* v3.5: 방향·정류장·회전 토글 3개가 늘어난 만큼 한 줄에 들어가도록 조밀하게 */
   #floatBar { gap: 2px; padding: 3px; }
-  .fb-btn { padding: 0 5px; font-size: 10.5px; height: 32px; }
-  .fb-btn.voice { padding: 0 4px; font-size: 14px; }
+  .fb-btn { padding: 0 4px; font-size: 10px; height: 32px; }
+  .fb-btn.voice { padding: 0 3px; font-size: 13px; }
   .speed-seg { padding: 1px; }
-  .speed-seg .spd-btn { padding: 0 4px; font-size: 10px; height: 28px; }
-  .fb-btn.snd-toggle { padding: 0 4px; font-size: 9.5px; height: 28px; }
+  .speed-seg .spd-btn { padding: 0 3px; font-size: 9.5px; height: 28px; }
+  .fb-btn.snd-toggle { padding: 0 3px; font-size: 9px; height: 28px; }
 }
-/* v3.4.2 좁은 세로(360–380px): 방향·정류장 토글까지 한 줄에 다 들어가도록 더 조밀하게 */
+/* v3.5 좁은 세로(360–380px): 방향·정류장·회전 토글까지 한 줄에 여유 있게 들어가도록 더 조밀하게 */
 @media (max-width: 380px) {
   #floatBar { gap: 2px; padding: 2px; }
-  .fb-btn { padding: 0 4px; font-size: 10px; height: 30px; }
+  .fb-btn { padding: 0 3px; font-size: 10px; height: 30px; }
   .fb-btn.voice { padding: 0 3px; font-size: 13px; }
   .fb-btn.snd-toggle { padding: 0 3px; font-size: 9px; height: 26px; }
   .speed-seg { padding: 1px; }
