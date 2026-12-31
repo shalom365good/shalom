@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>v3.5 layout check</title>
+<style>
+  body { margin: 0; padding: 6px; font: 11px/1.35 monospace; background: #111; color: #9f9; }
+  #out { white-space: pre-wrap; margin: 0 0 8px; }
+  #frames { display: flex; gap: 6px; align-items: flex-start; }
+  iframe { border: 1px solid #555; background: #fff; flex: none; }
+</style>
+<pre id="out">measuring...</pre>
+<div id="frames"></div>
+<script>
+var widths = [320, 360, 390, 420, 430];
+var out = {};
+var pending = widths.length;
+widths.forEach(function (w) {
+  var f = document.createElement('iframe');
+  f.width = w; f.height = 844;
+  f.src = 'index.html?v35layout=' + Date.now();
+  document.getElementById('frames').appendChild(f);
+  f.onload = function () {
+    setTimeout(function () {
+      try {
+        var d = f.contentDocument, win = f.contentWindow;
+        d.getElementById('setupScreen').style.display = 'none';
+        d.getElementById('homeScreen').style.display = 'none';
+        d.getElementById('voicePicker').classList.add('hidden');
+        d.body.classList.add('route-active');
+        var bar = d.getElementById('floatBar');
+        var br = bar.getBoundingClientRect();
+        function rr(el) { var r = el.getBoundingClientRect(); return { l: Math.round(r.left * 10) / 10, r: Math.round(r.right * 10) / 10, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 }; }
+        var kids = Array.prototype.map.call(bar.children, function (el) { var o = rr(el); o.tag = el.id || el.className; o.sw = el.scrollWidth; o.cw = el.clientWidth; return o; });
+        var btns = Array.prototype.map.call(bar.querySelectorAll('button'), function (b) { var o = rr(b); o.id = b.id || ('spd:' + b.dataset.speed); o.sw = b.scrollWidth; o.cw = b.clientWidth; o.txt = b.textContent; return o; });
+        var overlaps = [];
+        for (var i = 1; i < kids.length; i++) if (kids[i].l < kids[i - 1].r - 0.5) overlaps.push([kids[i - 1].tag, kids[i].tag]);
+        var btnOverlaps = [];
+        for (var j = 1; j < btns.length; j++) if (btns[j].l < btns[j - 1].r - 0.5) btnOverlaps.push([btns[j - 1].id, btns[j].id]);
+        var clippedOutside = btns.filter(function (b) { return b.r > br.right + 0.5 || b.l < br.left - 0.5; }).map(function (b) { return b.id; });
+        var textClip = btns.filter(function (b) { return b.sw > b.cw + 1; }).map(function (b) { return b.id + '(' + b.sw + '>' + b.cw + ')'; });
+        var cs = win.getComputedStyle(bar);
+        out[w] = {
+          vw: win.innerWidth,
+          bar: { l: Math.round(br.left * 10) / 10, r: Math.round(br.right * 10) / 10, w: Math.round(br.width * 10) / 10, h: Math.round(br.height * 10) / 10, sw: bar.scrollWidth, cw: bar.clientWidth, wrap: cs.flexWrap, gap: cs.gap, pad: cs.padding },
+          fitsViewport: br.left >= 0 && br.right <= win.innerWidth + 0.5,
+          noBarOverflow: bar.scrollWidth <= bar.clientWidth + 1,
+          docSW: d.documentElement.scrollWidth, docCW: d.documentElement.clientWidth,
+          overlaps: overlaps, btnOverlaps: btnOverlaps, clippedOutside: clippedOutside, textClip: textClip,
+          btns: btns.map(function (b) { return { id: b.id, l: b.l, r: b.r, w: b.w, h: b.h, sw: b.sw, cw: b.cw }; })
+        };
+      } catch (e) { out[w] = { error: String(e) }; }
+      pending--;
+      if (pending === 0) document.getElementById('out').textContent = 'LAYOUT_JSON ' + JSON.stringify(out);
+    }, 1500);
+  };
+});
+</script>
