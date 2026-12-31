@@ -211,6 +211,10 @@ input, textarea { font-family: inherit; }
 .fb-btn.tts.on { background: #0F766E; color: #fff; }
 .fb-btn.voice { font-size: 15px; padding: 0 6px; }
 .fb-btn.voice.on { background: #0F766E; color: #fff; }
+/* v3.4.2: 🎤 옆 개별 음성 토글 — 방향 · 정류장 (켜짐: 진한 초록/흰 글씨 · 일시정지: 회색 + 취소선) */
+.fb-btn.snd-toggle { padding: 0 7px; font-size: 11px; font-weight: 800; border: 1.5px solid #0F766E; background: #fff; color: #0F766E; }
+.fb-btn.snd-toggle.on { background: #0F766E; color: #fff; border-color: #0F766E; }
+.fb-btn.snd-toggle.off { background: #E5E7EB; color: #9CA3AF; border-color: #D1D5DB; text-decoration: line-through; opacity: .9; }
 .speed-seg { display: inline-flex; background: var(--fill); border-radius: 12px; padding: 3px; }
 .speed-seg .spd-btn {
   border: 0; background: transparent; height: 32px; padding: 0 7px;
@@ -224,6 +228,16 @@ input, textarea { font-family: inherit; }
   .fb-btn { padding: 0 6px; font-size: 11px; height: 34px; }
   .speed-seg { padding: 2px; }
   .speed-seg .spd-btn { padding: 0 5px; font-size: 10.5px; height: 30px; }
+  .fb-btn.snd-toggle { padding: 0 5px; font-size: 10px; height: 30px; }
+}
+/* v3.4.2 좁은 세로(360~380px): 방향·정류장 토글까지 한 줄에 다 들어가도록 더 조밀하게 */
+@media (max-width: 380px) {
+  #floatBar { gap: 2px; padding: 3px; }
+  .fb-btn { padding: 0 4px; font-size: 10.5px; height: 32px; }
+  .fb-btn.voice { padding: 0 4px; font-size: 14px; }
+  .fb-btn.snd-toggle { padding: 0 4px; font-size: 9.5px; height: 28px; }
+  .speed-seg { padding: 1px; }
+  .speed-seg .spd-btn { padding: 0 3px; font-size: 9.5px; height: 28px; }
 }
 
 /* ── 하단 시트 ───────────────────────────── */
@@ -844,6 +858,8 @@ body:not(.route-active) #statusChip { display: none !important; }
     <button id="gpsBtn" class="fb-btn gps" type="button" aria-pressed="false" aria-label="GPS 내 위치">📍 GPS</button>
     <button id="ttsBtn" class="fb-btn tts" type="button" aria-pressed="false" aria-label="음성 안내 켜기" title="음성 안내 (미리보기·GPS 주행 중)">🔇 소리</button>
     <button id="voiceBtn" class="fb-btn voice" type="button" aria-label="목소리 고르기" title="목소리 고르기">🎤</button>
+    <button id="guideSoundBtn" class="fb-btn snd-toggle on" type="button" aria-pressed="true" aria-label="방향 안내 일시정지" title="방향 안내 켜짐 — 누르면 일시정지">방향</button>
+    <button id="stopSoundBtn" class="fb-btn snd-toggle on" type="button" aria-pressed="true" aria-label="정류장 안내 일시정지" title="정류장 안내 켜짐 — 누르면 일시정지">정류장</button>
   </div>
 
   <section id="sheet" class="collapsed" aria-label="노선 정보와 정류장">
@@ -1088,6 +1104,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   const LS_VOICE_PACK = LS + "voicePack";
   const LS_VOICE_PITCH = LS + "voicePitch";
   const LS_VOICE_RATE = LS + "voiceRate";
+  const LS_GUIDE_SOUND = LS + "guideSoundOn";
+  const LS_STOP_SOUND = LS + "stopSoundOn";
   // v3.4: 모든 보이스팩이 7클립(출발·사전 예고 pre·직진·좌·우·유턴·도착) = 20팩 × 7 = 140 MP3
   const VOICE_PACK_KEYS = ["start", "pre", "straight", "left", "right", "uturn", "arrive"];
   // ① 무료 즉시 TTS: v3.2부터 '기본' 하나만 (나머지 캐릭터 프리셋 4종은 AI 보이스팩으로 옮김)
@@ -1716,6 +1734,13 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     busIcon: { type: "yellow", photo: "" },
     search: { seq: 0, busy: false, candidates: [], errors: [], loadingKey: null, lastNo: "" },
     tts: false,
+    guideSoundOn: true,
+    stopSoundOn: true,
+    voiceSeq: 0,
+    voiceLockUntil: 0,
+    lowLockUntil: 0,
+    priorityActive: false,
+    playingKind: "",
     spoken: {},
     spokenCount: 0,
     announcedStage: {},
@@ -1903,10 +1928,21 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     state.previewAudio = null;
   }
   function stopSpeaking() {
+    cancelVoicePlayback();
+  }
+  // v3.4.2: 재생 토큰을 올려 이전 클립의 onEnd(대기 중인 정류장 이름 TTS)·폴백 콜백을 모두 무효화하고 소리를 즉시 끊는다
+  function cancelVoicePlayback() {
+    state.voiceSeq = (state.voiceSeq || 0) + 1;
+    state.playingKind = "";
+    state.priorityActive = false;
     stopAudioEls();
     try { if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") window.AndroidTTS.stop(); } catch (e) {}
     try { if (hasWebTts() && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (e) {}
+    return state.voiceSeq;
   }
+  // v3.4.2: 방향/정류장 개별 토글 도우미 — pre=정류장, 나머지(start·straight·left·right·uturn·arrive)=방향
+  function soundOnForEvent(ev) { return ev === "pre" ? state.stopSoundOn : state.guideSoundOn; }
+  function isPriorityGuide(ev) { return ev === "left" || ev === "right" || ev === "uturn" || ev === "arrive"; }
   // 정류장 1→2단계 발화 기록·회전 발화 기록을 함께 초기화 (노선/정류장 변경·주행 시작·정지 때)
   function resetAnnouncements() {
     state.spoken = {};
@@ -2043,10 +2079,22 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return new URL("audio/" + pack + "/" + key + ".mp3" + q, location.href).href;
   }
   // AI 보이스팩 MP3 재생. 로딩 실패·오프라인이면 같은 캐릭터 문체의 무료 TTS로 자동 대체.
+  // v3.4.2: 재생 직전에 이전 클립·TTS를 끊고(cancelVoicePlayback) 토큰(voiceSeq)으로 옛 콜백을 무효화해 멘트 겹침을 막는다.
   function playVoicePack(key, fallbackText, onEnd) {
     const pack = state.voice.pack;
     const st = VOICE_PACKS[pack] || VOICE_PACKS.dialect;
+    const seq = cancelVoicePlayback();
+    const now = Date.now();
+    state.playingKind = key === "pre" ? "stop" : "guide";
+    // v3.4.2: 좌·우·유턴·진입(arrive)은 재생 중 + 끝난 뒤 최소 1.5초 우선권 — 그사이 정류장 pre가 끼어들지 않는다
+    if (isPriorityGuide(key)) {
+      state.priorityActive = true;
+      state.voiceLockUntil = Math.max(state.voiceLockUntil || 0, now + 1500);
+    }
+    // pre.mp3 + 정류장 이름 TTS가 나오는 동안에는 직진·출발 멘트를 끼워 넣지 않는다
+    state.lowLockUntil = key === "pre" ? now + 4000 : 0;
     const fail = function () {
+      if (seq !== state.voiceSeq) return;
       speak(fallbackText, true, { pitch: st.pitch, rate: st.rate });
     };
     let a;
@@ -2056,6 +2104,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       if (done) return;
       done = true;
       if (timer) clearTimeout(timer);
+      // 취소된 재생(토큰 불일치)은 끝나도 onEnd(정류장 이름 TTS)·폴백을 부르지 않는다
+      if (seq !== state.voiceSeq) { try { a.pause(); } catch (e) {} return; }
+      if (isPriorityGuide(key)) state.priorityActive = false;
       if (!ok) { try { a.pause(); } catch (e) {} fail(); return; }
       if (onEnd) onEnd();
     }
@@ -2076,7 +2127,13 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   //   arrive(2단계 진입 안내)는 보이스팩 클립만 깔끔하게 읽는다(정류장명은 1단계에서 이미 말했으므로)
   function announceEvent(ev, data) {
     if (!state.tts) return;
+    if (!soundOnForEvent(ev)) return;   // v3.4.2: 방향/정류장 개별 일시정지 토글
     data = data || {};
+    const now = Date.now();
+    // v3.4.2 겹침 방지 ①: 중요한 방향·진입 안내가 재생 중이거나 방금 끝났으면(최소 1.5초) 정류장 사전 예고(pre)는 끼어들지 않는다
+    if (ev === "pre" && (state.priorityActive || now < (state.voiceLockUntil || 0))) return;
+    // v3.4.2 겹침 방지 ②: 우선 안내나 정류장 pre가 나오는 중에는 직진·출발 멘트를 끼워 넣지 않는다
+    if ((ev === "straight" || ev === "start") && (state.priorityActive || now < (state.voiceLockUntil || 0) || now < (state.lowLockUntil || 0))) return;
     if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
       const pk = VOICE_PACKS[state.voice.pack];
       const text = voiceLine(pk.tone, ev, data);
@@ -2092,6 +2149,10 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
     const style = state.voice.style || "basic";
     const text = voiceLine(style, ev, data);
+    if (isPriorityGuide(ev)) state.voiceLockUntil = Math.max(state.voiceLockUntil || 0, now + 1500);
+    cancelVoicePlayback();   // v3.4.2: 새 멘트 전에 이전 TTS·클립을 먼저 끊는다
+    state.playingKind = ev === "pre" ? "stop" : "guide";
+    state.lowLockUntil = ev === "pre" ? now + 4000 : 0;
     speak(text, true, { pitch: state.voice.pitch, rate: state.voice.rate });
   }
   function maybeAnnounce(gu, arc) {
@@ -2151,6 +2212,31 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       syncTtsButton();
       stopSpeaking();
     }
+  }
+  /* ── 10b-2. v3.4.2 방향·정류장 개별 음성 토글 (마스터 소리 아래 하위 스위치) ── */
+  function syncSoundToggles() {
+    [["guideSoundBtn", state.guideSoundOn, "방향"], ["stopSoundBtn", state.stopSoundOn, "정류장"]].forEach(function (it) {
+      const b = $(it[0]);
+      if (!b) return;
+      const on = !!it[1], nm = it[2];
+      b.classList.toggle("on", on);
+      b.classList.toggle("off", !on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.textContent = nm;
+      b.title = nm + " 안내 " + (on ? "켜짐 — 누르면 일시정지" : "일시정지 — 누르면 켜기");
+      b.setAttribute("aria-label", nm + " 안내 " + (on ? "일시정지" : "켜기"));
+    });
+  }
+  function toggleSoundKind(kind) {
+    const prop = kind === "stop" ? "stopSoundOn" : "guideSoundOn";
+    const next = !state[prop];
+    state[prop] = next;
+    setPref(kind === "stop" ? LS_STOP_SOUND : LS_GUIDE_SOUND, next ? "1" : "0");
+    syncSoundToggles();
+    // 끌 때: 지금 재생 중인 해당 안내가 있으면 즉시 중단 (pre는 대기 중인 정류장 이름 TTS 콜백도 토큰으로 무효화)
+    if (!next && state.playingKind === kind) cancelVoicePlayback();
+    const nm = kind === "stop" ? "정류장" : "방향";
+    showToast(nm + " 안내 " + (next ? "켜짐" : "일시정지"));
   }
 
   /* ── 10c. 목소리 고르기 (무료 TTS 기본 1종 + AI 보이스팩 10종) ── */
@@ -3769,6 +3855,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     $("ttsBtn").addEventListener("click", toggleTts);
     $("homeBtn").addEventListener("click", showHome);
     $("voiceBtn").addEventListener("click", openVoicePicker);
+    $("guideSoundBtn").addEventListener("click", function () { toggleSoundKind("guide"); });
+    $("stopSoundBtn").addEventListener("click", function () { toggleSoundKind("stop"); });
     $("voiceSettingBtn").addEventListener("click", openVoicePicker);
     $("vpClose").addEventListener("click", closeVoicePicker);
     $("voicePicker").addEventListener("click", function (ev) {
@@ -3917,6 +4005,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const sp = getPref(LS + "speed", "normal");
     state.speed = SPEEDS[sp] ? sp : "normal";
     state.tts = getPref(LS + "tts", "1") === "1";
+    state.guideSoundOn = getPref(LS_GUIDE_SOUND, "1") === "1";
+    state.stopSoundOn = getPref(LS_STOP_SOUND, "1") === "1";
     state.headingUp = getPref(LS_HEADING_UP, "1") === "1";
     loadVoicePrefs();
     loadBusIcon();
@@ -3926,6 +4016,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     renderHomeChips();
     syncSpeedUI();
     syncTtsButton();
+    syncSoundToggles();
     syncHeadingBtn();
     renderVoicePicker();
     syncVoiceBtn();
