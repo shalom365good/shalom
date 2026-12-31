@@ -2161,10 +2161,78 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     state.lowLockUntil = ev === "pre" ? now + 4000 : 0;
     speak(text, true, { pitch: state.voice.pitch, rate: state.voice.rate });
   }
+  // v3.4.3: 좌·우회전 2단계 거리 안내 — 500m 앞(350m 초과~550m 이하)에 1회, 잠시 후(130m 이하)에 1회
+  //   spoken 맵에 턴별 t500/t100 키를 기록해 중복 발화를 막는다. 반환: { stage: 500|100, key, label } 또는 null
+  function turnAnnounceStep(man, manDist, spoken, routeKey) {
+    if (!man || man.kind === "uturn") return null;
+    const tk = Math.round(man.arc) + ":" + (routeKey || "");
+    const label = man.dir === "right" ? "우회전" : "좌회전";
+    if (manDist > 350 && manDist <= 550) {
+      const k5 = "t500:" + tk;
+      if (!spoken[k5]) { spoken[k5] = 1; return { stage: 500, key: k5, label: label }; }
+      return null;
+    }
+    if (manDist <= 130 && manDist > 12) {
+      const k1 = "t100:" + tk;
+      if (!spoken[k1]) {
+        spoken[k1] = 1;
+        spoken["t500:" + tk] = 1;   // 500m 단계를 건너뛴 짧은 구간도 100m만 1회 안내
+        return { stage: 100, key: k1, label: label };
+      }
+    }
+    return null;
+  }
+  // v3.4.3: 캐릭터(문체)별 · 2단계(500m 앞 / 잠시 후) · 좌·우회전 대사
+  //   phase: "far"(500m 앞) | "near"(잠시 후), dir: "left" | "right"
+  function turnVoiceLine(style, phase, dir) {
+    const R = dir === "right";
+    const L = R ? "우회전" : "좌회전";
+    const side = R ? "오른쪽" : "왼쪽";
+    const side2 = R ? "우측" : "좌측";
+    if (style === "dialect") return phase === "far" ? "500m 앞에서 " + side + "으로 꺾으이소~" : "곧 " + side + "으로 꺾으이소!";
+    if (style === "jeolla") return phase === "far" ? "500m 앞에서 " + L + " 해불쇼~" : "잠깐만 있으믄 " + L + "이여라!";
+    if (style === "chungcheong") return phase === "far" ? "500m 앞에서 천천히 " + L + "혀유~" : "금방 " + L + "이유~";
+    if (style === "jeju") return phase === "far" ? "500m 앞에서 " + L + " 가게마씀~" : "혼저 " + L + " 헙서예!";
+    if (style === "sageuk") return phase === "far" ? "500m 앞에서 " + side2 + "으로 꺾으시옵소서!" : "곧 " + side2 + "으로 꺾으시옵소서!";
+    if (style === "dj") return phase === "far" ? "500m 앞에서 부드럽게 " + L + "입니다." : "잠시 후, " + side + " 코너를 돌아볼까요.";
+    if (style === "caster") return phase === "far" ? "자! 500m 앞 " + L + " 준비합니다!" : "곧 " + L + "! 코너 진입합니다!";
+    if (style === "mom") return phase === "far" ? "500m 앞에서 " + L + "이네~ 천천히 해요." : "곧 " + L + "이야, 조심해서 돌아가요~";
+    if (style === "master") return phase === "far" ? "500m 앞에서 " + L + "이야, 미리 차선 잡어." : "자, 곧 " + L + ". 크게 돌아.";
+    if (style === "docu") return phase === "far" ? "500m 앞, 버스는 " + side + "으로 향합니다." : "잠시 후, 고요히 " + L + "합니다.";
+    if (style === "fairy") return phase === "far" ? "뾰로롱~ 500m 앞에서 " + L + "이에요~" : "뾰로롱~ 잠시 후 " + L + "해요!";
+    if (style === "kid") return phase === "far" ? "500m 앞에서 " + side + "으로 가자~!" : "우와! 곧 " + side + "으로 슝!";
+    if (style === "mc") return phase === "far" ? "자 여러분! 500m 앞 " + L + " 갑니다!" : "바로 곧 " + L + "! 집중!";
+    return phase === "far" ? "500m 앞에서 " + L + "입니다." : "잠시 후 " + L + "입니다.";
+  }
+  function turnVoiceParams() {
+    if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
+      const pk = VOICE_PACKS[state.voice.pack];
+      return { pitch: pk.pitch, rate: pk.rate };
+    }
+    return { pitch: state.voice.pitch, rate: state.voice.rate };
+  }
+  function announceTurnStage(label, stageM) {
+    if (!state.tts) return;
+    if (!state.guideSoundOn) return;    // [방향] 토글이 꺼져 있으면 500m·잠시 후 모두 안 나옴
+    const now = Date.now();
+    const style = (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) ? VOICE_PACKS[state.voice.pack].tone : (state.voice.style || "basic");
+    const text = turnVoiceLine(style, stageM === 500 ? "far" : "near", label === "우회전" ? "right" : "left");
+    state.voiceLockUntil = Math.max(state.voiceLockUntil || 0, now + 1500);
+    cancelVoicePlayback();              // v3.4.2 겹침 방지: 이전 클립·TTS를 끊고 토큰 무효화
+    state.playingKind = "guide";
+    state.lowLockUntil = 0;
+    speak(text, true, turnVoiceParams());
+  }
   function maybeAnnounce(gu, arc) {
     if (!state.tts) return;
     if (!(state.gps.active || state.preview.playing)) return;
-    if (gu.man && gu.manDist <= 220 && gu.manDist > 20) {
+    // v3.4.3: 좌·우회전은 500m 앞 → 잠시 후(100m) 2단계로 나눠 각 1회 안내 (유턴은 기존 1회 안내 유지)
+    const ts = turnAnnounceStep(gu.man, gu.manDist, state.spoken, state.routeKey);
+    if (ts) {
+      announceTurnStage(ts.label, ts.stage);
+      return;
+    }
+    if (gu.man && gu.manDist <= 220 && gu.manDist > 20 && gu.man.kind === "uturn") {
       const k = "m:" + Math.round(gu.man.arc) + ":" + state.routeKey;
       if (!state.spoken[k]) {
         state.spoken[k] = 1;
@@ -4068,6 +4136,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     announceThresholds: announceThresholds,
     computeStopFocus: computeStopFocus,
     stopAnnounceStep: stopAnnounceStep,
+    turnAnnounceStep: turnAnnounceStep,
+    turnVoiceLine: turnVoiceLine,
     previewStepCore: previewStepCore,
     focusChipText: focusChipText,
     focusBarText: focusBarText,
