@@ -1107,8 +1107,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     dialect_f: { name: "경상도 사투리", sex: "여", group: "pair", desc: "활기 넘치는 경상도 아주머니", pitch: 1.02, rate: 1.0, tone: "dialect" },
     handsome: { name: "훈남 중저음", sex: "남", group: "pair", desc: "천천히, 다정하게 안내하는 중저음", pitch: 0.72, rate: 0.95, tone: "handsome" },
     handsome_f: { name: "다정 중저음", sex: "여", group: "pair", desc: "포근하고 차분한 중저음", pitch: 0.88, rate: 0.95, tone: "handsome" },
-    kid_m: { name: "장난꾸러기 꼬맹이", sex: "남", group: "pair", desc: "높고 신나는 남자아이 목소리", pitch: 1.45, rate: 1.12, tone: "kid" },
-    kid_f: { name: "장난꾸러기 꼬맹이", sex: "여", group: "pair", desc: "높고 신나는 여자아이 목소리", pitch: 1.45, rate: 1.12, tone: "kid" },
+    kid_m: { name: "장난꾸러기 꼬맹이", sex: "남", group: "pair", desc: "높고 신나는 남자아이 목소리", pitch: 1.22, rate: 1.06, tone: "kid" },
+    kid_f: { name: "장난꾸러기 꼬맹이", sex: "여", group: "pair", desc: "높고 신나는 여자아이 목소리", pitch: 1.18, rate: 1.06, tone: "kid" },
     mc: { name: "하이텐션 예능 MC", sex: "남", group: "pair", desc: "신나게 몰아가는 남자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
     mc_f: { name: "하이텐션 예능 MC", sex: "여", group: "pair", desc: "신나게 몰아가는 여자 예능 MC", pitch: 1.12, rate: 1.3, tone: "mc" },
     jeolla_m: { name: "전라도 사투리", sex: "남", group: "pair", desc: "아따~ 구수한 전라도 아재", pitch: 0.9, rate: 1.0, tone: "jeolla" },
@@ -1122,7 +1122,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     mom: { name: "따뜻한 엄마", sex: "여", group: "calm", desc: "수고 많네~ 다독여 주는 엄마의 목소리", pitch: 1.03, rate: 0.96, tone: "mom" },
     master: { name: "베테랑 기사 사부님", sex: "남", group: "calm", desc: "오래 달려 온 버스 사부님의 든든한 한마디", pitch: 0.88, rate: 0.92, tone: "master" },
     docu: { name: "힐링 다큐 내레이터", sex: "남", group: "calm", desc: "고요히 길을 따라 나아가는 다큐 나레이션", pitch: 0.9, rate: 0.88, tone: "docu" },
-    fairy: { name: "귀여운 AI 요정", sex: "여", group: "calm", desc: "삐빅! 오늘도 안전운전 최고야~ 요정 목소리", pitch: 1.38, rate: 1.1, tone: "fairy" }
+    fairy: { name: "귀여운 AI 요정", sex: "여", group: "calm", desc: "뾰로롱~ 오늘도 안전운전 최고예요~ 요정 목소리", pitch: 1.15, rate: 1.05, tone: "fairy" }
   };
   Object.keys(VOICE_PACKS).forEach(function (k) {
     VOICE_PACKS[k].label = VOICE_PACKS[k].name + " · " + VOICE_PACKS[k].sex;
@@ -1939,7 +1939,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     if (style === "kid") {
       if (ev === "pre") return "다음은 " + name + " 정류장이야!";
       if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "우와! 곧 " + dir + "으로 슝!" : "우와! " + dist + "미터 앞에서 " + dir + "으로 슝!";
-      if (ev === "arrive") return "와! " + name + " 정류장 도착! 삐빅!";
+      if (ev === "arrive") return "와! " + name + " 정류장 도착! 야호!";
       if (ev === "start") return "출발! 신나는 드라이브 가자!";
       return "앞으로 쭉쭉 직진이야!";
     }
@@ -2025,11 +2025,11 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       return "길은 그대로 이어집니다.";
     }
     if (style === "fairy") {
-      if (ev === "pre") return "삐빅! 다음 정류장은 " + name + "이야!";
-      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? label + "이야! 오늘도 안전운전 최고야~" : dist + "미터 앞 " + label + "이야! 삐빅!";
-      if (ev === "arrive") return name + " 정류장 도착! 삐빅!";
-      if (ev === "start") return "출발! 오늘도 신나는 드라이브!";
-      return "앞으로 쭉쭉! 직진이야!";
+      if (ev === "pre") return "뾰로롱~ 다음 정류장은 " + name + "이에요!";
+      if (ev === "left" || ev === "right" || ev === "uturn") return soon ? label + "이에요! 뾰로롱~ 안전운전 최고예요~" : dist + "미터 앞 " + label + "이에요! 뾰로롱~";
+      if (ev === "arrive") return "뾰로롱~ " + name + " 정류장 도착! 안전하게 도착했어요~";
+      if (ev === "start") return "뾰로롱~ 출발해요! 오늘도 신나는 드라이브!";
+      return "앞으로 쭉쭉! 그대로 직진이에요~";
     }
     if (ev === "pre") return "다음 정류장은 " + name + "입니다.";
     if (ev === "left" || ev === "right" || ev === "uturn") return soon ? "잠시 후 " + label + "입니다." : "약 " + dist + "미터 앞 " + label + "입니다.";
@@ -2038,7 +2038,9 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     return "계속 직진입니다.";
   }
   function packUrl(pack, key) {
-    return new URL("audio/" + pack + "/" + key + ".mp3", location.href).href;
+    // v3.4.1: 요정·꼬맹이 3팩은 새로 녹음한 MP3이므로 버전 쿼리를 붙여 캐시된 옛 소리를 쓰지 않게 한다
+    const q = (pack === "fairy" || pack === "kid_m" || pack === "kid_f") ? "?v=341" : "";
+    return new URL("audio/" + pack + "/" + key + ".mp3" + q, location.href).href;
   }
   // AI 보이스팩 MP3 재생. 로딩 실패·오프라인이면 같은 캐릭터 문체의 무료 TTS로 자동 대체.
   function playVoicePack(key, fallbackText, onEnd) {
