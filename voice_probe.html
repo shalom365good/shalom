@@ -1148,6 +1148,13 @@ body:not(.route-active) #statusChip { display: none !important; }
       ["voiceMode", "voicePack", "voiceStyle", "tts", "guideSoundOn", "stopSoundOn", "turnSoundOn", "speed"].forEach(function (k) {
         if (q.get(k) !== null) localStorage.setItem("busnavi:" + k, q.get(k));
       });
+      if (q.get("resetpos") === "1") {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var kk = localStorage.key(i);
+          if (kk && kk.indexOf("busnavi:pos:") === 0) localStorage.removeItem(kk);
+        }
+        localStorage.removeItem("busnavi:seg");
+      }
       if (q.get("clearPrefs") === "1") {
         ["voiceMode", "voicePack", "voiceStyle", "tts", "guideSoundOn", "stopSoundOn", "turnSoundOn", "speed"].forEach(function (k) {
           if (q.get(k) === null) localStorage.removeItem("busnavi:" + k);
@@ -2082,6 +2089,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   function speak(text, force, params) {
     // v3.5: 어떤 경로로 들어온 문장이든 물결표는 읽지 않는다 — 공백으로 바꾸고 중복 공백을 정리
     text = String(text).replace(/~+/g, " ").replace(/\s+/g, " ").trim();
+    if (window.__probe) window.__probe.log_({type:"dbg.speak", text:text, android:hasAndroidTts(), web:hasWebTts()});
     if (!text) return;
     const p = params || { pitch: state.voice.pitch, rate: state.voice.rate };
     const pitch = clampNum(p.pitch, 0.5, 2, 1);
@@ -2277,6 +2285,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     const st = VOICE_PACKS[pack] || VOICE_PACKS.dialect;
     const seq = cancelVoicePlayback();
     const now = Date.now();
+    if (window.__probe) window.__probe.log_({type:"dbg.packStart", key:key, seq:seq, pack:pack});
     state.playingKind = key === "pre" ? "stop" : (isTurnGuideKey(key) ? "turn" : "guide");
     // v3.4.2: 좌·우·유턴·진입(arrive)은 재생 중 + 끝난 뒤 최소 1.5초 우선권 — 그사이 정류장 pre가 끼어들지 않는다
     if (isPriorityGuide(key)) {
@@ -2285,7 +2294,8 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
     }
     // pre.mp3 + 정류장 이름 TTS가 나오는 동안에는 직진·출발 멘트를 끼워 넣지 않는다
     state.lowLockUntil = key === "pre" ? now + 4000 : 0;
-    const fail = function () {
+    const fail = function (why) {
+      if (window.__probe) window.__probe.log_({type:"dbg.packFail", key:key, seq:seq, cur:state.voiceSeq, why:why||""});
       if (seq !== state.voiceSeq) return;
       speak(fallbackText, true, { pitch: st.pitch, rate: st.rate });
     };
@@ -2297,7 +2307,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
       done = true;
       if (timer) clearTimeout(timer);
       // 취소된 재생(토큰 불일치)은 끝나도 onEnd(정류장 이름 TTS)·폴백을 부르지 않는다
-      if (seq !== state.voiceSeq) { try { a.pause(); } catch (e) {} return; }
+      if (seq !== state.voiceSeq) { if (window.__probe) window.__probe.log_({type:"dbg.packCancelled", key:key, seq:seq, cur:state.voiceSeq, ok:ok}); try { a.pause(); } catch (e) {} return; }
       if (isPriorityGuide(key)) state.priorityActive = false;
       if (!ok) { try { a.pause(); } catch (e) {} fail(); return; }
       if (onEnd) onEnd();
@@ -2318,14 +2328,15 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   //   (클립을 못 읽으면 voiceLine 캐릭터 문체의 전체 문장 TTS로 자동 대체)
   //   arrive(2단계 진입 안내)는 보이스팩 클립만 깔끔하게 읽는다(정류장명은 1단계에서 이미 말했으므로)
   function announceEvent(ev, data) {
-    if (!state.tts) return;
-    if (!soundOnForEvent(ev)) return;   // v3.4.2: 방향/정류장 개별 일시정지 토글
+    if (window.__probe) window.__probe.log_({type:"dbg.annEnter", ev:ev, tts:state.tts, guide:state.guideSoundOn, stop:state.stopSoundOn, turn:state.turnSoundOn, prio:state.priorityActive, lockIn:Math.round((state.voiceLockUntil||0)-Date.now()), lowIn:Math.round((state.lowLockUntil||0)-Date.now()), mode:state.voice.mode, pack:state.voice.pack});
+    if (!state.tts) { if (window.__probe) window.__probe.log_({type:"dbg.annSkip", ev:ev, why:"ttsOff"}); return; }
+    if (!soundOnForEvent(ev)) { if (window.__probe) window.__probe.log_({type:"dbg.annSkip", ev:ev, why:"toggleOff"}); return; }
     data = data || {};
     const now = Date.now();
     // v3.4.2 겹침 방지 ①: 중요한 방향·진입 안내가 재생 중이거나 방금 끝났으면(최소 1.5초) 정류장 사전 예고(pre)는 끼어들지 않는다
-    if (ev === "pre" && (state.priorityActive || now < (state.voiceLockUntil || 0))) return;
+    if (ev === "pre" && (state.priorityActive || now < (state.voiceLockUntil || 0))) { if (window.__probe) window.__probe.log_({type:"dbg.annSkip", ev:ev, why:"prioLock", prio:state.priorityActive, lockIn:Math.round((state.voiceLockUntil||0)-now)}); return; }
     // v3.4.2 겹침 방지 ②: 우선 안내나 정류장 pre가 나오는 중에는 직진·출발 멘트를 끼워 넣지 않는다
-    if ((ev === "straight" || ev === "start") && (state.priorityActive || now < (state.voiceLockUntil || 0) || now < (state.lowLockUntil || 0))) return;
+    if ((ev === "straight" || ev === "start") && (state.priorityActive || now < (state.voiceLockUntil || 0) || now < (state.lowLockUntil || 0))) { if (window.__probe) window.__probe.log_({type:"dbg.annSkip", ev:ev, why:"startLock", prio:state.priorityActive, lockIn:Math.round((state.voiceLockUntil||0)-now), lowIn:Math.round((state.lowLockUntil||0)-now)}); return; }
     if (state.voice.mode === "pack" && VOICE_PACKS[state.voice.pack]) {
       const pk = VOICE_PACKS[state.voice.pack];
       const text = voiceLine(pk.tone, ev, data);
@@ -2401,6 +2412,7 @@ const PROXY_BASE = "https://bus-navi-proxy.mkimplus-b8b.workers.dev";
   // v3.5: stage(phase) = "far"(500m 앞) | "near"(잠시 후), dir = "left" | "right"
   //   보이스팩 모드에서는 AI MP3(left500/right500/left100/right100)를 우선 재생, 실패·오프라인일 때만 같은 문장 TTS로 폴백
   function announceTurnStage(phase, dir) {
+    if (window.__probe) window.__probe.log_({type:"dbg.turnEnter", phase:phase, dir:dir, tts:state.tts, turn:state.turnSoundOn, mode:state.voice.mode, pack:state.voice.pack});
     if (!state.tts) return;
     if (!state.turnSoundOn) return;    // [회전] 토글이 꺼져 있으면 500m·잠시 후 모두 안 나옴 (v3.5 독립 토글)
     const now = Date.now();
